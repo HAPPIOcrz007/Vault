@@ -1,0 +1,25 @@
+/* Numbers */
+mjx-mn {
+  color: #e67e22; /* orange */
+}
+
+/* Operators (+, -, =, etc.) */
+mjx-mo {
+  color: #3498db; /* blue */
+}
+
+/* Functions (sin, log, etc.) */
+mjx-mi {
+  color: #2ecc71; /* green */
+}
+
+/* Greek letters and constants */
+mjx-mi[mathvariant="normal"] {
+  color: #9b59b6; /* purple */
+}
+
+/* Brackets and delimiters */
+mjx-mo[stretchy="true"] {
+  color: #95a5a6; /* gray */
+}
+

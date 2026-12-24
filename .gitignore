@@ -1,0 +1,32 @@
+# Zotero (bulky, not for git)
+Zotero/
+
+# AI agent folders and configs
+.pi/
+.napkin/
+.claude/
+.codex/
+.gemini/
+.cursor/
+.aider*
+.mcp.json
+mcp.json
+
+# secrets
+.env
+.env.*
+*.key
+*.pem
+auth.json
+credentials.json
+
+# Obsidian plugin settings often store API keys
+.obsidian/plugins/*/data.json
+.obsidian/workspace*.json
+.obsidian/cache
+.trash/
+
+.obsidian-mcp/
+.obsidian/plugins/*/data*
+*.sync-conflict-*
+*.lock

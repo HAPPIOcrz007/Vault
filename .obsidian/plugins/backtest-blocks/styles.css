@@ -1,0 +1,6460 @@
+/* Motion: one curve for things that arrive, one for things that move between two places, and four lengths of time. Motion
+   only shows a change of state or place; what the reader reads (hover read-outs) never animates. */
+body {
+  --bt-ease: cubic-bezier(0.2, 0.75, 0.2, 1);
+  --bt-ease-io: cubic-bezier(0.65, 0, 0.25, 1);
+  --bt-t-micro: 120ms;
+  --bt-t-comp: 220ms;
+  --bt-t-layout: 300ms;
+  --bt-t-arrive: 950ms;
+  /* The strategy is blue and its benchmark orange everywhere. A line or a dot is drawn in the colour itself, which has
+     3:1 or more against the page; text in that colour uses its ink, which has 4.5:1 or more on the page, on the
+     secondary background and on a 15% tint of the colour. */
+  --bt-strategy: #2a78d6;
+  --bt-benchmark: #eb6834;
+  --bt-strategy-ink: #1d5fb5;
+  --bt-benchmark-ink: #ad4318;
+  --bt-warning: #fab219;
+  --bt-critical: #d03b3b;
+  /* Colours of meaning, kept apart from the strategy's blue and the benchmark's orange; each is text-safe. */
+  --bt-good: #177a45;
+  --bt-bad: #c23636;
+  --bt-warn-dot: #f2a50c;
+  --bt-warn-ink: #8a5a00;
+  /* How much of each of the theme's code colours the rules keep, mixed with the text colour: the rest makes 4.5:1. */
+  --bt-tok-function: 50%;
+  --bt-tok-key: 55%;
+  --bt-tok-ticker: 60%;
+  --bt-tok-param: 65%;
+  --bt-tok-series: 85%;
+  --bt-tok-keyword: 82%;
+  --bt-tok-value: 85%;
+  /* A link in small text: the accent with some of the text colour. */
+  --bt-link: color-mix(in srgb, var(--text-accent) 80%, var(--text-normal));
+}
+.theme-dark {
+  --bt-strategy: #3987e5;
+  --bt-benchmark: #d95926;
+  --bt-strategy-ink: #6aa8f5;
+  --bt-benchmark-ink: #f08a5d;
+  --bt-good: #45c07a;
+  --bt-bad: #ef6b6b;
+  --bt-warn-dot: #f5b331;
+  --bt-warn-ink: #f3c467;
+  --bt-tok-function: 100%;
+  --bt-tok-key: 100%;
+  --bt-tok-ticker: 100%;
+  --bt-tok-param: 100%;
+  --bt-tok-series: 60%;
+  --bt-tok-keyword: 100%;
+  --bt-tok-value: 88%;
+}
+/* With "reduce motion" on, every change is a cut, and the one repeating motion (an order near) is a still ring (05-result.css).
+   No element has the id bt-motion, so :not(#bt-motion) matches every element; the id puts these rules above every class
+   selector, so they win over each animation and transition that the plugin and Obsidian set on these elements. */
+@media (prefers-reduced-motion: reduce) {
+  .bt-root:not(#bt-motion),
+  .bt-root *:not(#bt-motion),
+  .bt-root *:not(#bt-motion)::before,
+  .bt-root *:not(#bt-motion)::after,
+  .bt-orders *:not(#bt-motion),
+  .bt-orders *:not(#bt-motion)::before,
+  .bt-orders *:not(#bt-motion)::after,
+  .bt-help *:not(#bt-motion),
+  .bt-live-view *:not(#bt-motion) {
+    animation-duration: 1ms;
+    animation-iteration-count: 1;
+    animation-delay: 0ms;
+    transition-duration: 1ms;
+    transition-delay: 0ms;
+  }
+}
+
+/* A wavy line under words with a problem, in the colour --bt-wave: a zigzag of two gradients along the bottom, drawn as a
+   background. */
+.bt-squig,
+.bt-diag {
+  padding-bottom: 2px;
+  background-image:
+    linear-gradient(45deg, transparent 60%, var(--bt-wave) 60% 80%, transparent 80%),
+    linear-gradient(135deg, transparent 20%, var(--bt-wave) 20% 40%, transparent 40%);
+  background-position: 0 100%;
+  background-repeat: repeat-x;
+  background-size: 4px 2px;
+}
+
+/* A box that opens and closes (dom.ts reveal): the space first, then the content. */
+.bt-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--bt-t-layout) var(--bt-ease),
+    opacity var(--bt-t-comp) var(--bt-ease);
+}
+.bt-reveal > .bt-reveal-in {
+  min-height: 0;
+  overflow: hidden;
+}
+.bt-reveal.bt-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+/* A box whose height eases around a change (dom.ts easeHeight). */
+.bt-easing {
+  overflow: hidden;
+  transition: height var(--bt-t-layout) var(--bt-ease);
+}
+@keyframes bt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bt-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes bt-breathe {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+@keyframes bt-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+/* A shape that stands for content still on its way. */
+.bt-sk {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--background-secondary) 0%, var(--background-modifier-hover) 45%, var(--background-secondary) 90%);
+  background-size: 260% 100%;
+  animation: bt-shimmer 1.3s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bt-sk {
+    animation: none;
+  }
+}
+
+.bt-root {
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: 14px 16px;
+  margin: 0.5em 0;
+}
+
+.bt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.bt-title {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+.bt-sub,
+.bt-note {
+  color: var(--text-muted);
+}
+.bt-note {
+  margin: 8px 0;
+}
+.bt-button {
+  flex: none;
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-warning {
+  margin-top: 10px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--bt-warning);
+  background: var(--background-secondary);
+}
+.bt-warning::before {
+  content: 'Note: ';
+  font-weight: var(--font-semibold);
+}
+
+/* Figure tiles, as the forward test and the sweep draw them. */
+.bt-tile {
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+  padding: 8px 10px;
+}
+.bt-tile-label,
+.bt-tile-sub {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-tile-value {
+  font-size: 1.5em;
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.bt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.bt-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bt-key-value {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bt-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  flex: none;
+}
+.bt-swatch-strategy {
+  background: var(--bt-strategy);
+}
+.bt-swatch-benchmark {
+  background: var(--bt-benchmark);
+}
+
+.bt-chart {
+  position: relative;
+  margin-top: 6px;
+}
+/* A chart read with the arrow keys (render-chart.ts readByKeys) shows where the keyboard is. */
+.bt-chart-keys:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.bt-svg {
+  display: block;
+  touch-action: pan-y;
+}
+/* Their aria-labels are for screen readers. Obsidian would show each as a tooltip over the content, and over an svg its
+   tooltip code throws; this variable is what it checks first. */
+.bt-svg,
+.bt-status,
+.bt-scrub,
+.bt-err-src,
+.bt-tabs-main,
+.bt-tabs-more,
+.bt-range,
+.bt-params,
+.bt-debug-scroll,
+.bt-dash-table,
+.bt-csv-files,
+.bt-gallery-list,
+.bt-csv-filter,
+.bt-llm-input,
+.bt-rename-input,
+.bt-debug-picker,
+.bt-price-picker,
+.bt-chart-keys {
+  --no-tooltip: true;
+}
+.bt-grid {
+  stroke: var(--background-modifier-border);
+  stroke-width: 1;
+}
+.bt-baseline {
+  stroke: var(--text-faint);
+  stroke-width: 1;
+}
+.bt-axis {
+  fill: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.bt-panel-label {
+  fill: var(--text-normal);
+}
+.bt-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.bt-line-thin {
+  stroke-width: 1.5;
+}
+.bt-line-strategy {
+  stroke: var(--bt-strategy);
+}
+.bt-line-benchmark {
+  stroke: var(--bt-benchmark);
+}
+.bt-area-strategy {
+  fill: var(--bt-strategy);
+  opacity: 0.16;
+}
+.bt-cross {
+  stroke: var(--text-faint);
+  stroke-width: 1;
+  pointer-events: none;
+}
+.bt-dot {
+  stroke: var(--background-primary);
+  stroke-width: 2;
+  pointer-events: none;
+}
+.bt-dot-strategy {
+  fill: var(--bt-strategy);
+}
+.bt-dot-benchmark {
+  fill: var(--bt-benchmark);
+}
+
+.bt-tip {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-s);
+  padding: 6px 9px;
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+.bt-tip-date {
+  font-weight: var(--font-semibold);
+  margin-bottom: 2px;
+}
+.bt-tip-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bt-tip-foot {
+  color: var(--text-muted);
+}
+
+.bt-root table.bt-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 4px;
+  font-size: var(--font-ui-small);
+}
+.bt-root .bt-table th,
+.bt-root .bt-table td {
+  text-align: left;
+  font-size: var(--font-ui-small);
+  padding: 4px 8px;
+  border: none;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.bt-root .bt-table th {
+  color: var(--text-muted);
+  font-weight: var(--font-normal);
+}
+.bt-root .bt-table .bt-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bt-scroll {
+  max-height: 360px;
+  overflow: auto;
+}
+
+.bt-details {
+  margin-top: 8px;
+}
+.bt-details summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.bt-source {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.bt-error-title {
+  font-weight: var(--font-semibold);
+  padding-left: 10px;
+  border-left: 3px solid var(--bt-critical);
+}
+.bt-errors {
+  margin: 8px 0;
+  padding-left: 0;
+  list-style: none;
+}
+.bt-errors li {
+  margin: 6px 0;
+}
+.bt-error-line {
+  display: inline-block;
+  min-width: 56px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bt-error-src {
+  display: block;
+  margin: 2px 0 0 56px;
+  width: fit-content;
+}
+
+/* The rules in the theme's code colours, each mixed with the text colour enough to read at 4.5:1. */
+.bt-tok-key {
+  color: color-mix(in srgb, var(--code-property) var(--bt-tok-key), var(--text-normal));
+}
+.bt-tok-keyword {
+  color: color-mix(in srgb, var(--code-keyword) var(--bt-tok-keyword), var(--text-normal));
+}
+.bt-tok-function {
+  color: color-mix(in srgb, var(--code-function) var(--bt-tok-function), var(--text-normal));
+}
+.bt-tok-series {
+  color: color-mix(in srgb, var(--code-tag) var(--bt-tok-series), var(--text-normal));
+}
+.bt-tok-number,
+.bt-tok-value {
+  color: color-mix(in srgb, var(--code-value) var(--bt-tok-value), var(--text-normal));
+}
+.bt-tok-param {
+  color: color-mix(in srgb, var(--code-important) var(--bt-tok-param), var(--text-normal));
+}
+.bt-tok-ticker {
+  color: color-mix(in srgb, var(--code-string) var(--bt-tok-ticker), var(--text-normal));
+}
+.bt-tok-operator {
+  color: var(--code-punctuation);
+}
+.bt-tok-comment {
+  color: color-mix(in srgb, var(--code-comment) 50%, var(--text-normal));
+  font-style: italic;
+}
+
+.bt-suggest {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.bt-suggest-label {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  flex: none;
+}
+.bt-suggest-detail {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-test-band {
+  fill: var(--text-faint);
+  opacity: 0.1;
+}
+.bt-split {
+  margin-top: 12px;
+}
+.bt-split-title {
+  font-weight: var(--font-semibold);
+}
+
+.bt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Keeps the label readable where it crosses a grid line. */
+.bt-test-label {
+  paint-order: stroke;
+  stroke: var(--background-primary);
+  stroke-width: 3px;
+}
+/* A table wider than a phone scrolls sideways inside its own box. */
+.bt-wide {
+  overflow-x: auto;
+}
+
+/* A result whose default settings have since changed, or whose block left a record of tries elsewhere (.bt-renamed: renamed
+   by hand, moved or copied from another note): the line and its button sit on one row, and wrap in a narrow pane. */
+.bt-defaults-changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--bt-warning);
+  background: var(--background-secondary);
+}
+.bt-defaults-changed[hidden] {
+  display: none;
+}
+.bt-defaults-changed-text {
+  flex: 1 1 14em;
+  min-width: 0;
+}
+
+/* The result of a strategy block: its top line, the block's text, the opening sentence, the figures against the
+   benchmark's, the value chart, the next close, the sections as tabs, and the fine print. Colours come from the theme;
+   the strategy is blue and its benchmark orange in every part of it. */
+
+/* The result's colours, shared with the dashboard, whose sparklines shade the same gaps. */
+.bt-root.bt-result,
+.bt-root.bt-dash {
+  --bt-loss: #e34948;
+  --bt-ahead: color-mix(in srgb, var(--bt-strategy) 17%, transparent);
+  --bt-behind: color-mix(in srgb, var(--bt-benchmark) 16%, transparent);
+  --bt-fall: color-mix(in srgb, var(--text-normal) 5%, transparent);
+  --bt-chip-bg: var(--background-modifier-hover);
+  --bt-warn-bg: color-mix(in srgb, var(--bt-warning) 20%, transparent);
+  --bt-join: color-mix(in srgb, var(--text-normal) 22%, transparent);
+}
+.bt-root.bt-result {
+  container: bt-result / inline-size;
+  padding: 16px 20px 18px;
+  border-radius: 12px;
+}
+.theme-dark .bt-root.bt-result,
+.theme-dark .bt-root.bt-dash {
+  --bt-loss: #e66767;
+  --bt-ahead: color-mix(in srgb, var(--bt-strategy) 22%, transparent);
+  --bt-behind: color-mix(in srgb, var(--bt-benchmark) 20%, transparent);
+  --bt-fall: color-mix(in srgb, var(--text-normal) 6%, transparent);
+  --bt-warn-bg: color-mix(in srgb, var(--bt-warning) 16%, transparent);
+}
+.bt-root.bt-result.bt-folded {
+  padding: 8px 12px 8px 10px;
+}
+@container bt-result (max-width: 520px) {
+  .bt-root.bt-result {
+    padding: 14px 14px 16px;
+  }
+}
+
+/* A block whose next result is drawn out of sight first (strategy-block.ts), then put in place. */
+.bt-block {
+  position: relative;
+}
+.bt-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.bt-root.bt-result {
+  position: relative;
+}
+
+/* New prices on their way: a line runs along the top edge, the refresh icon turns, the card waits. */
+.bt-edge {
+  position: absolute;
+  top: -1px;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--bt-ease);
+}
+.bt-edge > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 34%;
+  border-radius: 2px;
+  background: var(--bt-strategy);
+}
+.bt-busy > .bt-edge {
+  opacity: 1;
+}
+.bt-busy > .bt-edge > i {
+  animation: bt-edge-run 1.15s var(--bt-ease-io) infinite;
+}
+@keyframes bt-edge-run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.bt-busy .bt-refresh svg {
+  animation: bt-turn 0.9s linear infinite;
+}
+@keyframes bt-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.bt-busy > .bt-body {
+  opacity: 0.85;
+  transition: opacity var(--bt-t-comp) var(--bt-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bt-busy > .bt-edge > i {
+    width: 100%;
+    animation: none;
+    opacity: 0.6;
+  }
+  .bt-busy .bt-refresh svg {
+    animation: none;
+  }
+}
+.bt-refresh-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 8px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: var(--bt-warn-bg);
+  animation: bt-fade-in var(--bt-t-comp) var(--bt-ease) both;
+}
+
+/* The shape of a result while it is on its way. */
+.bt-loading > .bt-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 8px;
+}
+.bt-loading > .bt-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.bt-root.bt-loading {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bt-loading .bt-fold-still {
+  cursor: default;
+}
+.bt-loading-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* Holds its line while empty, so the shapes under it do not move when the count comes. */
+.bt-loading-line {
+  min-height: 1.5em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+}
+.bt-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color var(--bt-t-comp) var(--bt-ease);
+}
+.bt-step > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
+}
+.bt-step-on {
+  color: var(--text-normal);
+}
+.bt-step-on > i {
+  background: var(--bt-strategy);
+  opacity: 1;
+  animation: bt-breathe 1.2s ease-in-out infinite;
+}
+.bt-step-done {
+  color: var(--text-muted);
+}
+.bt-step-done > i {
+  background: var(--bt-good);
+  opacity: 1;
+}
+.bt-sk-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.bt-sk-status {
+  height: 34px;
+  border-radius: 10px;
+}
+.bt-sk-lead {
+  width: 86%;
+  height: 18px;
+}
+.bt-sk-lead.bt-sk-short {
+  width: 58%;
+}
+.bt-sk-row {
+  height: 10px;
+}
+.bt-sk-chart {
+  flex: 1 1 auto;
+  min-height: 140px;
+  border-radius: 10px;
+}
+.bt-sk-spark {
+  width: 68px;
+  height: 22px;
+  border-radius: 4px;
+}
+.bt-sk-fact {
+  width: 4.5em;
+  height: 10px;
+}
+
+.bt-result > .bt-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 6px;
+}
+.bt-result .bt-notes:empty,
+.bt-result .bt-figures-note:empty {
+  display: none;
+}
+/* The line under the title: tickers, dates, and the settings in words. Folded, the facts line takes its place. */
+.bt-meta {
+  flex-basis: 100%;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+}
+.bt-fold[aria-expanded='false'] .bt-meta {
+  display: none;
+}
+.bt-head-tools {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  margin: -2px -6px 0 0;
+}
+
+/* The top line: the name, what it holds, what is due, and how near the next order is. */
+.bt-result .bt-head {
+  align-items: flex-start;
+  gap: 8px;
+}
+.bt-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.bt-result .bt-title {
+  margin-right: 2px;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  letter-spacing: -0.01em;
+}
+.bt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--bt-chip-bg);
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.bt-chip-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bt-strategy);
+}
+.bt-chip-cash .bt-chip-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
+}
+.bt-chip-watch,
+.bt-chip-old {
+  background: var(--bt-warn-bg);
+}
+/* A small warning triangle. */
+.bt-chip-warn {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 9px solid var(--bt-warning);
+}
+.bt-root button.bt-icon-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.bt-root button.bt-icon-button:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.bt-root button.bt-icon-button {
+  transition:
+    background var(--bt-t-micro) var(--bt-ease),
+    color var(--bt-t-micro) var(--bt-ease);
+}
+.bt-root button.bt-icon-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+/* The status line: what the strategy holds on the left, the nearest order on the right. Amber means near, not wrong. */
+.bt-status-box {
+  display: flex;
+  flex-direction: column;
+}
+.bt-root button.bt-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  width: 100%;
+  height: auto;
+  min-height: 38px;
+  padding: 8px 10px 8px 12px;
+  border: none;
+  border-radius: 10px;
+  background: var(--background-secondary);
+  box-shadow: none;
+  color: var(--text-normal);
+  font: inherit;
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+  transition: background var(--bt-t-micro) var(--bt-ease);
+}
+.bt-root button.bt-status:hover {
+  background: var(--background-modifier-hover);
+}
+.bt-root button.bt-status.bt-near,
+.bt-root button.bt-status.bt-near:hover {
+  background: var(--bt-warn-bg);
+}
+.bt-root button.bt-status:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+.bt-status-pos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.bt-status-held {
+  font-weight: var(--font-semibold);
+}
+.bt-status-more-text {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bt-status-dot {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bt-strategy);
+}
+.bt-status-dot.bt-status-short {
+  background: repeating-linear-gradient(45deg, var(--bt-strategy) 0 1.5px, transparent 1.5px 3px);
+  box-shadow: inset 0 0 0 1.5px var(--bt-strategy);
+}
+.bt-status-dot.bt-status-cash {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
+}
+/* The one motion that repeats: a ring that breathes while an order is 0.5% away or less. */
+.bt-breathe::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--bt-warn-dot);
+  animation: bt-breathe 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bt-breathe::after {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+.bt-status-next {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 20px;
+  margin-left: auto;
+}
+.bt-status-next.bt-waiting .bt-status-sk {
+  width: 13em;
+  height: 12px;
+}
+.bt-status-order {
+  animation: bt-fade-in var(--bt-t-comp) var(--bt-ease) both;
+}
+.bt-status-order.bt-quiet {
+  color: var(--text-muted);
+}
+.bt-due .bt-status-order {
+  font-weight: var(--font-semibold);
+}
+.bt-status-away {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  animation: bt-fade-in var(--bt-t-comp) var(--bt-ease) both;
+}
+.bt-near .bt-status-away {
+  background: color-mix(in srgb, var(--bt-warn-dot) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bt-warn-dot) 55%, transparent);
+  color: var(--bt-warn-ink);
+}
+.bt-status-chevron {
+  display: inline-flex;
+  color: var(--text-muted);
+  transition: transform var(--bt-t-comp) var(--bt-ease);
+}
+/* Old prices: an amber part joined to the top of the line, whose order then reads as quiet as one that is not near. */
+.bt-root button.bt-status-old {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 6px 10px 6px 12px;
+  border: none;
+  border-radius: 10px 10px 0 0;
+  background: var(--bt-warn-bg);
+  box-shadow: none;
+  color: var(--bt-warn-ink);
+  font: inherit;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.bt-root button.bt-status-old:hover .bt-status-old-act {
+  text-decoration: underline;
+}
+.bt-root button.bt-status-old:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+.bt-status-box.bt-old > button.bt-status {
+  border-radius: 0 0 10px 10px;
+}
+.bt-root button.bt-status.bt-old.bt-near {
+  background: var(--background-secondary);
+}
+.bt-root button.bt-status.bt-old.bt-near:hover {
+  background: var(--background-modifier-hover);
+}
+.bt-status.bt-old .bt-status-order {
+  color: var(--text-muted);
+  font-weight: inherit;
+}
+.bt-status.bt-old .bt-status-away {
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.bt-status.bt-old .bt-breathe::after {
+  display: none;
+}
+.bt-status[aria-expanded='true'] .bt-status-chevron {
+  transform: rotate(180deg);
+}
+.bt-status-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 17em);
+  gap: 10px 18px;
+  align-items: center;
+  padding: 12px 4px 4px;
+}
+.bt-status-in.bt-status-table {
+  display: block;
+}
+.bt-status-say {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.55;
+}
+.bt-status-note {
+  color: var(--text-muted);
+}
+/* The words of the panel, with the button that copies the order line under them. */
+.bt-status-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.bt-status-in > .bt-status-copy {
+  padding-top: 8px;
+}
+.bt-next-chart .bt-svg {
+  width: 100%;
+  height: auto;
+}
+.bt-next-close {
+  fill: none;
+  stroke: var(--text-normal);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.bt-next-other {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.4;
+  stroke-dasharray: 2 2.5;
+}
+.bt-next-edge {
+  stroke: var(--bt-warn-dot);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.bt-next-zone {
+  fill: color-mix(in srgb, var(--bt-warn-dot) 16%, transparent);
+}
+.bt-axis.bt-next-edge-label {
+  fill: var(--bt-warn-ink);
+  font-weight: var(--font-semibold);
+  paint-order: stroke;
+  stroke: var(--background-primary);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.bt-next-last {
+  fill: var(--text-normal);
+  stroke: var(--background-primary);
+  stroke-width: 2;
+}
+@container bt-result (max-width: 540px) {
+  .bt-status-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bt-status-next {
+    margin-left: 0;
+  }
+}
+
+/* A small round button, as the settings chip of the rules well. */
+.bt-root button.bt-chip-button {
+  flex: none;
+  height: auto;
+  padding: 2px 9px;
+  border: none;
+  border-radius: 999px;
+  background: var(--background-primary);
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.6;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--bt-t-micro) var(--bt-ease);
+}
+.bt-root button.bt-chip-button:hover {
+  color: var(--text-normal);
+}
+.bt-root button.bt-chip-button:focus-visible {
+  box-shadow:
+    inset 0 0 0 1px var(--background-modifier-border),
+    0 0 0 2px var(--background-modifier-border-focus);
+}
+
+/* The closing step of a result: run its rules forward from today. */
+.bt-nextstep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--background-secondary);
+}
+.bt-nextstep-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-nextstep-title {
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+.bt-root button.bt-nextstep-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The block's text, its settings folded away. */
+.bt-src {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--background-secondary);
+}
+.bt-src .bt-source {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  background: none;
+  white-space: pre;
+}
+.bt-src-line {
+  display: block;
+  min-height: 1.5em;
+}
+.bt-src:not(.bt-src-all) .bt-src-setting {
+  display: none;
+}
+.bt-src .bt-src-toggle {
+  margin-top: 1px;
+}
+.bt-src-top {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+/* With parameters, the well holds the rules over their controls. */
+.bt-src.bt-src-tune {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+@container bt-result (max-width: 520px) {
+  .bt-src-top {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+.bt-result .bt-warning {
+  margin-top: 6px;
+  padding: 7px 12px;
+  border-left: none;
+  border-radius: 8px;
+  background: var(--bt-warn-bg);
+}
+
+/* The opening sentence: the strategy's figures underlined in blue, the benchmark's in orange. */
+.bt-verdict-lead {
+  margin: 0;
+  font-size: 1.5em;
+  font-weight: var(--font-medium);
+  line-height: 1.38;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.bt-mark {
+  font-weight: var(--font-semibold);
+  background-image: linear-gradient(var(--bt-mark), var(--bt-mark));
+  background-repeat: no-repeat;
+  background-size: 100% 2px;
+  background-position: 0 calc(100% - 1px);
+  padding-bottom: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.bt-mark-strategy {
+  --bt-mark: var(--bt-strategy);
+}
+.bt-mark-benchmark {
+  --bt-mark: var(--bt-benchmark);
+}
+/* A new result's underlines draw in once, in the order the sentence reads. */
+.bt-arrive .bt-mark {
+  animation: bt-underline 560ms var(--bt-ease) both;
+}
+.bt-arrive .bt-mark:nth-of-type(2) {
+  animation-delay: 140ms;
+}
+.bt-arrive .bt-mark:nth-of-type(3) {
+  animation-delay: 420ms;
+}
+.bt-arrive .bt-mark:nth-of-type(4) {
+  animation-delay: 560ms;
+}
+@keyframes bt-underline {
+  from {
+    background-size: 0% 2px;
+  }
+}
+.bt-verdict-more {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+}
+/* While a slider is dragged the sentence waits for the release, and looks it. */
+.bt-verdict {
+  transition: opacity var(--bt-t-comp) var(--bt-ease);
+}
+.bt-verdict.bt-waiting {
+  opacity: 0.45;
+}
+@container bt-result (max-width: 520px) {
+  .bt-verdict-lead {
+    font-size: 1.25em;
+  }
+}
+
+/* The figures: a tally of where the strategy did better, then each figure on a line with both values as dots on one
+   scale and a mark of who did better, and the trades in one line under them. */
+.bt-vs {
+  display: flex;
+  flex-direction: column;
+}
+.bt-vs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding-bottom: 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-vs-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bt-vs-versus {
+  color: var(--text-muted);
+}
+.bt-vs-key-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.bt-vs-tally {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--text-normal);
+}
+.bt-vs-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.bt-pip {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--text-faint);
+}
+.bt-pip.bt-judge-better {
+  background: color-mix(in srgb, var(--bt-good) 22%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--bt-good);
+}
+.bt-pip.bt-judge-worse {
+  background: color-mix(in srgb, var(--bt-bad) 18%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--bt-bad);
+}
+.bt-vs-row {
+  display: grid;
+  grid-template-columns: minmax(7.5em, 1.15fr) 5em minmax(64px, 1.5fr) 5em minmax(9.5em, 1.2fr);
+  gap: 0 14px;
+  align-items: center;
+  min-height: 40px;
+  margin: 0 -6px;
+  padding: 3px 6px;
+  border-top: 1px solid var(--background-modifier-border);
+  transition: background var(--bt-t-micro) var(--bt-ease);
+}
+.bt-vs-row.bt-vs-linked:hover {
+  background: var(--background-modifier-hover);
+}
+.bt-vs-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+/* A figure's name is a button that opens what it means; it looks like the name, with a dotted line under it on hover. */
+.bt-root button.bt-vs-label {
+  justify-self: start;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.bt-root button.bt-vs-label:hover {
+  box-shadow: none;
+  /* A dotted line under the name, drawn as a background. */
+  background: linear-gradient(to right, currentColor 1px, transparent 1px) 0 100% / 3px 1px repeat-x;
+}
+.bt-root button.bt-vs-label:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+.bt-vs-help-text {
+  max-width: 62em;
+  margin: 0;
+  padding: 2px 0 10px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+}
+/* A row that lights up the chart has a small dot after its name. */
+.bt-vs-linked .bt-vs-label::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.bt-vs-s,
+.bt-vs-b {
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.bt-vs-s {
+  align-items: flex-end;
+  text-align: right;
+}
+.bt-vs-s .bt-vs-value {
+  font-size: 1.15em;
+  font-weight: var(--font-semibold);
+}
+.bt-vs-b {
+  align-items: flex-start;
+  color: var(--text-muted);
+}
+.bt-vs-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+}
+.bt-vs-judge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  line-height: 1.25;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+.bt-judge-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: var(--text-faint);
+}
+.bt-judge-better .bt-judge-icon {
+  background: color-mix(in srgb, var(--bt-good) 17%, transparent);
+  color: var(--bt-good);
+}
+.bt-judge-worse .bt-judge-icon {
+  background: color-mix(in srgb, var(--bt-bad) 15%, transparent);
+  color: var(--bt-bad);
+}
+.bt-judge-even .bt-judge-icon {
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+.bt-vs-judge.bt-vs-judge-moved {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.bt-vs-moved {
+  flex-basis: 100%;
+  padding-left: 23px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.bt-moved-better {
+  color: var(--bt-good);
+}
+.bt-moved-worse {
+  color: var(--bt-bad);
+}
+.bt-vs-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding-top: 9px;
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+.bt-vs-foot .bt-vs-toggle {
+  margin-left: auto;
+}
+.bt-dumbbell {
+  position: relative;
+  height: 20px;
+}
+.bt-dumbbell-zero {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 1px;
+  background: var(--background-modifier-border-hover);
+}
+.bt-dumbbell-join {
+  position: absolute;
+  top: 9px;
+  height: 2px;
+  background: var(--bt-join);
+}
+.bt-dumbbell-dot {
+  position: absolute;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--background-primary);
+}
+.bt-dumbbell-strategy {
+  background: var(--bt-strategy);
+}
+.bt-dumbbell-benchmark {
+  background: var(--bt-benchmark);
+}
+/* A new result's dots slide out from 0. */
+.bt-arrive .bt-dumbbell-dot {
+  animation: bt-slide 760ms var(--bt-ease) both;
+}
+.bt-arrive .bt-dumbbell-join {
+  animation: bt-join 760ms var(--bt-ease) both;
+}
+@keyframes bt-slide {
+  from {
+    left: var(--bt-from);
+  }
+}
+@keyframes bt-join {
+  from {
+    left: var(--bt-from);
+    width: 0;
+  }
+}
+/* The market falls use the same rows, with no difference column and room for the dates under each name. */
+.bt-falls .bt-vs-row {
+  grid-template-columns: minmax(10em, 1.4fr) 4.5em minmax(60px, 1fr) 4.5em;
+  padding: 6px 0;
+}
+.bt-falls .bt-vs-label {
+  display: flex;
+  flex-direction: column;
+  color: var(--text-normal);
+}
+@container bt-result (max-width: 560px) {
+  .bt-vs-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'label s b' 'track track track' 'judge judge judge';
+    row-gap: 3px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .bt-falls .bt-vs-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'label s b' 'track track track';
+    row-gap: 3px;
+    padding: 8px 0;
+  }
+  .bt-vs-label {
+    grid-area: label;
+  }
+  .bt-vs-s {
+    grid-area: s;
+  }
+  .bt-vs-b {
+    grid-area: b;
+  }
+  .bt-vs-track {
+    grid-area: track;
+  }
+  .bt-vs-judge {
+    grid-area: judge;
+  }
+  .bt-vs-row .bt-vs-b {
+    flex-direction: row;
+    gap: 4px;
+  }
+  .bt-vs-row .bt-vs-b::before {
+    content: 'vs ';
+  }
+  .bt-vs-judge:empty {
+    display: none;
+  }
+  .bt-vs-tally {
+    margin-left: 0;
+  }
+}
+
+/* The value chart: the read-out over it in a fixed form, so nothing moves while the pointer moves along the chart. */
+.bt-value {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bt-read {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+.bt-read-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  min-height: 26px;
+}
+.bt-read-values {
+  min-height: 20px;
+}
+.bt-read-when {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.bt-read-date {
+  min-width: 9em;
+  font-weight: var(--font-semibold);
+}
+.bt-read-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.bt-read-value {
+  display: inline-block;
+  min-width: 3.9em;
+  font-weight: var(--font-semibold);
+}
+.bt-read-dd {
+  display: inline-block;
+  min-width: 4.4em;
+  color: var(--text-muted);
+}
+.bt-read-fall {
+  color: var(--text-muted);
+}
+.bt-swatch-ghost {
+  height: 0;
+  border-top: 1.5px dashed var(--text-muted);
+  background: none;
+}
+.bt-read-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+.bt-read-held {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1.5px var(--bt-strategy);
+}
+.bt-read-held.bt-read-in {
+  background: var(--bt-strategy);
+}
+.bt-read-held.bt-read-short {
+  background: repeating-linear-gradient(45deg, var(--bt-strategy) 0 1.5px, transparent 1.5px 3px);
+}
+.bt-range {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+.bt-range-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  width: 0;
+  border-radius: 6px;
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  transition:
+    transform var(--bt-t-comp) var(--bt-ease),
+    width var(--bt-t-comp) var(--bt-ease);
+}
+.bt-root button.bt-range-button {
+  position: relative;
+  height: auto;
+  padding: 2px 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
+  cursor: pointer;
+  transition: color var(--bt-t-micro) var(--bt-ease);
+}
+.bt-root button.bt-range-button[aria-pressed='true'] {
+  color: var(--text-normal);
+}
+.bt-root button.bt-range-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+/* Labels on the chart: the largest gaps, named where they are, with a rim of the background around them. */
+.bt-axis.bt-tag {
+  font-weight: var(--font-semibold);
+  paint-order: stroke;
+  stroke: var(--background-primary);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.bt-tag-ahead {
+  fill: var(--bt-strategy-ink);
+}
+.bt-tag-behind {
+  fill: var(--bt-benchmark-ink);
+}
+.bt-line-ghost {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 3;
+}
+/* A figure's row lights up its part of the chart: the rest fades. */
+.bt-svg .bt-l-val,
+.bt-svg .bt-l-held,
+.bt-svg .bt-l-dd,
+.bt-svg .bt-l-end,
+.bt-svg .bt-l-call,
+.bt-svg .bt-l-tags,
+.bt-svg .bt-fills {
+  transition: opacity var(--bt-t-comp) var(--bt-ease);
+}
+.bt-svg[data-bt-hl='dd'] :is(.bt-l-val, .bt-l-held, .bt-l-end, .bt-l-tags) {
+  opacity: 0.22;
+}
+.bt-svg[data-bt-hl='held'] :is(.bt-l-val, .bt-l-dd, .bt-l-end, .bt-l-call, .bt-l-tags) {
+  opacity: 0.22;
+}
+.bt-svg[data-bt-hl='end'] :is(.bt-l-dd, .bt-l-held, .bt-l-call, .bt-fills, .bt-l-tags) {
+  opacity: 0.22;
+}
+.bt-svg[data-bt-hl='vol'] :is(.bt-l-held, .bt-l-end, .bt-l-call, .bt-fills, .bt-l-tags) {
+  opacity: 0.22;
+}
+.bt-ping {
+  fill: none;
+  stroke-width: 1.5;
+  opacity: 0;
+}
+.bt-ping-strategy {
+  stroke: var(--bt-strategy);
+}
+.bt-ping-benchmark {
+  stroke: var(--bt-benchmark);
+}
+.bt-svg[data-bt-hl='dd'] .bt-ping {
+  animation: bt-ping 1.1s var(--bt-ease) 2;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes bt-ping {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+/* A new result's lines draw from the first bar to the last; the shading, the strip and the labels follow. */
+.bt-arrive .bt-line:not(.bt-line-ghost) {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  animation: bt-draw var(--bt-t-arrive) var(--bt-ease-io) forwards;
+}
+.bt-arrive .bt-line-benchmark {
+  animation-delay: 60ms;
+}
+.bt-arrive :is(.bt-fills, .bt-l-bands, .bt-l-held, .bt-area-strategy) {
+  animation: bt-fade-in 520ms 520ms var(--bt-ease) both;
+}
+.bt-arrive :is(.bt-l-end, .bt-l-call, .bt-l-tags, .bt-l-labels) {
+  animation: bt-fade-in 420ms 860ms var(--bt-ease) both;
+}
+@keyframes bt-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+/* A change of span: the panels move as one; the words wait for them, then fade in. */
+.bt-zooming .bt-line {
+  vector-effect: non-scaling-stroke;
+}
+.bt-zooming :is(.bt-l-grid, .bt-l-labels, .bt-l-tags, .bt-l-call, .bt-l-end) {
+  opacity: 0;
+}
+.bt-zoomed :is(.bt-l-grid, .bt-l-labels, .bt-l-tags, .bt-l-call, .bt-l-end) {
+  animation: bt-fade-in var(--bt-t-comp) var(--bt-ease) both;
+}
+.bt-hover-dot,
+.bt-cross {
+  transition: none;
+}
+.bt-ahead {
+  fill: var(--bt-ahead);
+}
+.bt-behind {
+  fill: var(--bt-behind);
+}
+.bt-fall-band {
+  fill: var(--bt-fall);
+}
+.bt-axis.bt-fall-label {
+  paint-order: stroke;
+  stroke: var(--background-primary);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.bt-strip-bg {
+  fill: var(--background-secondary);
+}
+.bt-strip,
+.bt-hatch {
+  fill: var(--bt-strategy);
+}
+.bt-strip-part {
+  opacity: 0.5;
+}
+/* A label over lines keeps a rim of the background around it. */
+.bt-axis.bt-callout {
+  fill: var(--text-normal);
+  font-weight: var(--font-semibold);
+  paint-order: stroke;
+  stroke: var(--background-primary);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.bt-axis.bt-end-label {
+  fill: var(--text-normal);
+  font-weight: var(--font-semibold);
+  paint-order: stroke;
+  stroke: var(--background-primary);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.bt-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-chart-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bt-chart-swatch {
+  width: 12px;
+  height: 9px;
+  border-radius: 2px;
+}
+.bt-chart-swatch-short {
+  background: repeating-linear-gradient(45deg, var(--bt-strategy) 0 1.5px, transparent 1.5px 3px);
+}
+.bt-chart-scale {
+  margin-left: auto;
+}
+
+/* The sections as tabs: an underlined row with a line under each name, the open panel under it, then the tools as
+   round buttons with icons under "Test the idea". */
+.bt-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bt-tabbar {
+  display: flex;
+  flex-direction: column;
+}
+.bt-tabs-main {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bt-tabs-main::-webkit-scrollbar {
+  display: none;
+}
+.bt-tab-line {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--text-normal);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--bt-t-comp) var(--bt-ease),
+    width var(--bt-t-comp) var(--bt-ease),
+    opacity var(--bt-t-micro) var(--bt-ease);
+}
+.bt-tab-line.bt-tab-line-on {
+  opacity: 1;
+}
+.bt-root button.bt-tab {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  height: auto;
+  padding: 7px 12px 10px;
+  border: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--bt-t-micro) var(--bt-ease),
+    color var(--bt-t-micro) var(--bt-ease);
+}
+.bt-root button.bt-tab:hover {
+  background: var(--background-modifier-hover);
+}
+.bt-root button.bt-tab[aria-selected='true'] {
+  color: var(--text-normal);
+}
+.bt-root button.bt-tab:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--background-modifier-border-focus);
+}
+.bt-tab-name {
+  font-weight: var(--font-semibold);
+}
+.bt-tab-preview {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+.bt-tabs-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.bt-tabs-more-label {
+  margin-right: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-root button.bt-tab.bt-tool {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px 5px 9px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.3;
+}
+.bt-root button.bt-tab.bt-tool:hover {
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border-hover);
+}
+.bt-root button.bt-tab.bt-tool[aria-selected='true'] {
+  background: var(--background-secondary);
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
+}
+.bt-root button.bt-tab.bt-tool:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+.bt-tool svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.bt-tool .bt-tab-name {
+  font-weight: var(--font-medium);
+}
+/* A tab opened by a click fades up into the space as it eases to the panel's height. */
+.bt-tabbed > details.bt-tab-in[open] {
+  animation: bt-rise-in var(--bt-t-comp) var(--bt-ease) both;
+}
+.bt-tabbed > details > summary {
+  display: none;
+}
+.bt-tabbed > details:not([open]) {
+  display: none;
+}
+.bt-tabbed > details.bt-details {
+  margin-top: 0;
+}
+.bt-tab-lead {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+.bt-tab-read {
+  min-height: 1.45em;
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Trades: every closed trade's return, from the worst to the best. */
+.bt-payoff-gain {
+  fill: var(--bt-stats-gain);
+}
+.bt-payoff-loss {
+  fill: var(--bt-stats-loss);
+}
+.bt-payoff {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+.bt-root .bt-table tr.bt-row-flash td {
+  background: var(--bt-warn-bg);
+}
+
+/* The fine print. */
+.bt-fine {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.bt-fine .bt-note {
+  margin: 0;
+  font-size: var(--font-ui-smaller);
+}
+
+/* A block that cannot run: its name and a chip, then its own lines with each problem marked where it is. */
+.bt-root.bt-problem .bt-head {
+  align-items: center;
+  margin-bottom: 12px;
+}
+.bt-problem-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bt-chip-problem {
+  flex: none;
+  border-color: transparent;
+  background: var(--bt-warn-bg);
+  color: var(--bt-warn-ink);
+  font-weight: var(--font-semibold);
+}
+.bt-err-src {
+  padding: 8px 0;
+  border-radius: 10px;
+  background: var(--background-secondary);
+  font-family: var(--font-monospace);
+  font-size: var(--code-size);
+  line-height: 1.75;
+  overflow-x: auto;
+}
+.bt-err-ln {
+  display: grid;
+  grid-template-columns: 2.8em minmax(0, 1fr);
+  white-space: pre;
+}
+.bt-root button.bt-err-ln.bt-err-folded {
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bt-root button.bt-err-ln.bt-err-folded:hover {
+  background: var(--background-modifier-hover);
+}
+.bt-root button.bt-err-ln.bt-err-folded:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--background-modifier-border-focus);
+}
+.bt-err-folded .bt-err-code {
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+}
+.bt-err-g {
+  padding-right: 12px;
+  color: var(--text-muted);
+  text-align: right;
+  user-select: none;
+}
+/* The line with a problem: a bar at its left and a light tint, light enough that its words keep 4.5:1. */
+.bt-err-ln.bt-err-bad {
+  background: color-mix(in srgb, var(--bt-warn-dot) 8%, transparent);
+  box-shadow: inset 3px 0 0 var(--bt-warn-dot);
+}
+.bt-squig {
+  --bt-wave: var(--bt-bad);
+}
+.bt-squig-fixed {
+  border-radius: 3px;
+  animation: bt-flash 1s var(--bt-ease);
+}
+@keyframes bt-flash {
+  from {
+    background: color-mix(in srgb, var(--bt-good) 40%, transparent);
+  }
+}
+.bt-err-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 4px 12px 8px 2.8em;
+  padding: 9px 10px 9px 12px;
+  border-radius: 9px;
+  background: var(--background-primary);
+  box-shadow:
+    0 0 0 1px var(--background-modifier-border),
+    0 2px 8px rgba(0, 0, 0, 0.06);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+  white-space: normal;
+}
+.bt-err-msg {
+  flex: 1 1 14em;
+  min-width: 0;
+}
+.bt-err-said:empty {
+  display: none;
+}
+.bt-err-said {
+  flex-basis: 100%;
+  color: var(--bt-bad);
+}
+.bt-err-all {
+  flex-basis: 100%;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-err-all summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.bt-problem-say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.bt-problem-message {
+  flex: 1 1 18em;
+}
+.bt-problem-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bt-root.bt-problem > .bt-source {
+  margin: 0;
+  border-radius: 10px;
+}
+
+/* The Years and Months tabs, and the pieces of them other sections share. */
+
+.bt-root {
+  --bt-stats-gain: #2a78d6;
+  --bt-stats-loss: #e34948;
+}
+.theme-dark .bt-root {
+  --bt-stats-gain: #3987e5;
+  --bt-stats-loss: #e66767;
+}
+
+.bt-stats-heading {
+  margin: 18px 0 6px;
+  font-weight: var(--font-semibold);
+}
+.bt-stats-note {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.bt-stats-partial {
+  opacity: 0.5;
+}
+.bt-stats-hl {
+  fill: var(--background-modifier-hover);
+  pointer-events: none;
+}
+
+/* Years: the strategy's return less its benchmark's. */
+.bt-gap-ahead {
+  fill: var(--bt-strategy);
+}
+.bt-gap-behind {
+  fill: var(--bt-benchmark);
+}
+.bt-gap-level {
+  fill: var(--text-muted);
+}
+.bt-gap-none {
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-width: 1.25;
+}
+
+/* Months: a calendar grid, one cell a month, tinted by its return. */
+.bt-months-box {
+  overflow-x: auto;
+}
+.bt-root table.bt-months-grid {
+  width: 100%;
+  min-width: 240px;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 3px;
+  table-layout: fixed;
+}
+.bt-root .bt-months-grid th,
+.bt-root .bt-months-grid td {
+  padding: 0;
+  border: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.bt-root .bt-months-grid th {
+  color: var(--text-muted);
+  font-weight: var(--font-normal);
+  text-align: center;
+}
+.bt-root .bt-months-grid thead th:first-child,
+.bt-root .bt-months-grid th[scope='row'] {
+  width: 3.2em;
+  text-align: left;
+}
+.bt-root .bt-months-grid thead th:last-child {
+  width: 4.6em;
+  text-align: right;
+}
+.bt-root .bt-months-grid td.bt-month {
+  height: 16px;
+  border-radius: 3px;
+}
+.bt-root .bt-months-grid td.bt-month:not(.bt-month-none):hover {
+  box-shadow: inset 0 0 0 2px var(--text-normal);
+}
+.bt-root .bt-months-grid .bt-stats-year {
+  text-align: right;
+  font-weight: var(--font-semibold);
+}
+.bt-root .bt-months-grid .bt-stats-partial-year {
+  color: var(--text-muted);
+  font-weight: var(--font-normal);
+}
+/* Obsidian shades every second column of a table in a note; the grid's cells keep their own colour. */
+.bt-root .bt-months-grid tbody tr > td {
+  background: transparent;
+}
+.bt-root .bt-months-grid tbody tr > td.bt-stats-up,
+.bt-root .bt-months-swatch.bt-stats-up {
+  background: color-mix(in srgb, var(--bt-stats-gain) var(--bt-stats-tint), transparent);
+}
+.bt-root .bt-months-grid tbody tr > td.bt-stats-down,
+.bt-root .bt-months-swatch.bt-stats-down {
+  background: color-mix(in srgb, var(--bt-stats-loss) var(--bt-stats-tint), transparent);
+}
+.bt-root .bt-months-grid tbody tr > td.bt-month-flat,
+.bt-root .bt-months-swatch.bt-month-flat {
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border-hover);
+}
+.bt-m-short {
+  display: none;
+}
+@container bt-result (max-width: 560px) {
+  .bt-m-long {
+    display: none;
+  }
+  .bt-m-short {
+    display: inline;
+  }
+}
+/* As narrow as the preview panel: the year and its return take less room, so the months fit without scrolling. */
+@container bt-result (max-width: 360px) {
+  .bt-root table.bt-months-grid {
+    border-spacing: 2px;
+  }
+  .bt-root .bt-months-grid th,
+  .bt-root .bt-months-grid td {
+    font-size: 10px;
+  }
+  .bt-root .bt-months-grid thead th:first-child,
+  .bt-root .bt-months-grid th[scope='row'] {
+    width: 2.9em;
+  }
+  .bt-root .bt-months-grid thead th:last-child {
+    width: 4.1em;
+  }
+}
+.bt-months-scale {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+.bt-months-swatch {
+  width: 16px;
+  height: 10px;
+  border-radius: 2px;
+}
+.bt-months-scale span:first-child {
+  margin-right: 2px;
+}
+.bt-months-scale span:last-child {
+  margin-left: 2px;
+}
+
+/* Text for screen readers and for copying, not shown. */
+.bt-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The trade list's "explain this trade" buttons, and the explanation opened under a trade. */
+
+/* The explanation is as wide as the visible part of the list, however wide the table. */
+.bt-trades {
+  container-type: inline-size;
+}
+
+.bt-root .bt-table .bt-nowrap {
+  white-space: nowrap;
+}
+
+.bt-root .bt-table td.bt-why-cell {
+  width: 1px;
+  padding: 2px 0 2px 2px;
+}
+.bt-root button.bt-why {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.bt-root button.bt-why::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateX(-1px) rotate(-45deg);
+}
+.bt-root button.bt-why[aria-expanded='true']::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+.bt-root button.bt-why:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+.bt-root button.bt-why:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.bt-root .bt-table tr.bt-explain-tr > td {
+  padding: 0;
+}
+/* The box that eases open is the one that stays in view when the table scrolls sideways: the explanation is inside a
+   box that clips it while it opens, which would hold a sticky child in place. */
+.bt-explain-reveal {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: 100cqw;
+}
+.bt-explain {
+  padding: 10px 12px 12px;
+  background: var(--background-secondary);
+  border-left: 2px solid var(--interactive-accent);
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bt-explain-title {
+  font-weight: var(--font-semibold);
+}
+.bt-explain-section {
+  margin-top: 10px;
+}
+.bt-explain-heading {
+  margin-bottom: 2px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+}
+.bt-explain-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bt-explain-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0 3px calc(var(--bt-depth, 0) * 16px);
+  border-top: 1px solid var(--background-modifier-border);
+}
+.bt-explain-row:first-child {
+  border-top: none;
+}
+.bt-explain-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1px 12px;
+}
+.bt-explain-code .bt-explain-label {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+}
+.bt-explain-value {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bt-explain-mark {
+  flex: none;
+  min-width: 4.5em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+.bt-explain-yes {
+  color: var(--bt-good);
+}
+.bt-explain-unknown {
+  font-style: italic;
+}
+
+/* The parameters, in the rules well under the rules they change: a slider for each, the numbers in the rules that drag
+   the same way, and one line of fixed height for what to do when the result on screen differs from the block. */
+
+.bt-params {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bt-param {
+  display: grid;
+  grid-template-columns: minmax(4.5em, max-content) minmax(0, 1fr) 4.5em;
+  align-items: center;
+  gap: 0 12px;
+  padding: 2px 0;
+}
+.bt-param-name {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+/* Obsidian styles every range input with a fixed width, and `input[type]` outranks a bare class. */
+.bt-root input.bt-param-slider {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+/* After a sweep, the track shows each value's return per year, darker for more, with a tick at the block's value. */
+.bt-root input.bt-param-slider.bt-painted {
+  background-image:
+    linear-gradient(90deg, transparent calc(var(--bt-tick) - 1px), var(--text-normal) calc(var(--bt-tick) - 1px), var(--text-normal) calc(var(--bt-tick) + 1px), transparent calc(var(--bt-tick) + 1px)),
+    var(--bt-track);
+}
+.bt-param-value {
+  text-align: right;
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A number in the rules that is a control: drag it sideways, or use the arrow keys. */
+.bt-scrub {
+  margin: 0 -1px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  box-shadow: inset 0 -1.5px 0 color-mix(in srgb, currentColor 55%, transparent);
+  font-weight: var(--font-semibold);
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+  transition: background var(--bt-t-micro) var(--bt-ease);
+}
+.bt-scrub:hover,
+.bt-scrub.bt-scrub-active {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.bt-scrub:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: 1px;
+}
+.bt-scrub.bt-scrub-changed {
+  background: color-mix(in srgb, var(--bt-strategy) 12%, transparent);
+  box-shadow: inset 0 -1.5px 0 var(--bt-strategy);
+  color: var(--bt-strategy-ink);
+}
+
+/* One line of fixed height: the key to the tracks, what differs from the block, or a problem; one shows at a time. */
+.bt-param-slot {
+  display: grid;
+  align-items: center;
+  min-height: 34px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.bt-param-slot > * {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(3px);
+  pointer-events: none;
+  transition:
+    opacity var(--bt-t-comp) var(--bt-ease),
+    transform var(--bt-t-comp) var(--bt-ease);
+}
+.bt-param-slot > .bt-slot-on {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.bt-param-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-param-diff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: var(--font-ui-smaller);
+}
+.bt-param-diff-buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bt-param-problem {
+  padding: 6px 10px;
+  border-left: 3px solid var(--bt-critical);
+  background: var(--background-primary);
+  font-size: var(--font-ui-smaller);
+}
+/* A line that says what is going on is not a problem. */
+.bt-param-problem.bt-param-plain {
+  border-left-color: var(--text-faint);
+  color: var(--text-muted);
+}
+
+/* A narrow card: each parameter is its name and value over a full-width slider. */
+@container (max-width: 440px) {
+  .bt-param {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 5px 0;
+  }
+  .bt-param-value {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .bt-param-slider {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* The title of a result is a button that folds it to one line and opens it again. */
+
+/* A button's own display rule would otherwise beat the hidden attribute. No element has the id bt-shown, so the :not()
+   matches every element and puts this rule above every class selector. */
+.bt-root [hidden]:not(#bt-shown) {
+  display: none;
+}
+.bt-root.bt-folded {
+  padding: 6px 10px;
+}
+
+.bt-root button.bt-fold,
+.bt-root button.bt-fold:hover,
+.bt-root button.bt-fold:active {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 3px 6px 3px 2px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  box-shadow: none;
+  color: var(--text-normal);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.bt-root button.bt-fold:hover {
+  background: var(--background-modifier-hover);
+}
+.bt-root button.bt-fold:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.bt-chevron {
+  display: inline-flex;
+  flex: none;
+  padding-top: 5px;
+  color: var(--text-muted);
+  transition: transform var(--bt-t-comp) var(--bt-ease);
+}
+.bt-fold[aria-expanded='true'] .bt-chevron {
+  transform: rotate(90deg);
+}
+
+.bt-fold-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-width: 0;
+}
+.bt-fold[aria-expanded='true'] .bt-fold-fact {
+  display: none;
+}
+
+/* Folded, one line on fixed columns, the same on every result, so a stack of them reads as one list: the name with its
+   tickers under it, the growth, the return per year, the worst drawdown, and the position with what is near or due. */
+.bt-root.bt-folded .bt-fold-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) 68px 4.8em 4.8em minmax(8.6em, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 0 12px;
+}
+.bt-root.bt-folded .bt-title-row {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.bt-root.bt-folded .bt-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bt-root.bt-folded .bt-meta {
+  display: none;
+}
+.bt-fold-sub {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.3;
+}
+.bt-fold-tickers {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bt-root.bt-folded .bt-fold-text > .bt-spark {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.bt-fold-fig {
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.bt-fold-cagr {
+  grid-column: 3;
+}
+.bt-fold-dd {
+  grid-column: 4;
+}
+.bt-fold-fig-value {
+  font-weight: var(--font-semibold);
+}
+.bt-fold-fig-unit {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.bt-fold-state {
+  grid-column: 5;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  font-size: var(--font-ui-smaller);
+}
+.bt-fold-state > * {
+  max-width: 100%;
+}
+.bt-spark {
+  flex: none;
+  display: block;
+}
+.bt-spark .bt-line {
+  stroke-width: 1.6;
+}
+.bt-spark .bt-line-benchmark {
+  stroke-width: 1.1;
+  opacity: 0.85;
+}
+.bt-fold-held {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.bt-fold-held-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bt-fold-state .bt-chip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bt-fold-order {
+  color: var(--text-normal);
+}
+.bt-fold-mark {
+  flex: none;
+  padding: 0 7px;
+  border: 1px solid var(--bt-warning);
+  border-radius: 999px;
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+/* In a narrow pane: the name and the return per year on top, the position and a smaller sparkline under them, on every
+   line the same way; the drawdown goes. */
+@container bt-result (max-width: 500px) {
+  .bt-root.bt-folded .bt-fold-text {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    gap: 2px 10px;
+  }
+  .bt-fold-cagr {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .bt-fold-dd {
+    display: none;
+  }
+  .bt-fold-state {
+    grid-column: 1;
+    grid-row: 3;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding-top: 4px;
+  }
+  .bt-root.bt-folded .bt-fold-text > .bt-spark {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: end;
+    padding-top: 4px;
+  }
+  .bt-root.bt-folded .bt-fold-text > .bt-spark svg {
+    width: 56px;
+    height: auto;
+  }
+}
+
+/* Opening makes the space and then fades the content in; closing fades the content out first. */
+.bt-root.bt-opening > .bt-body {
+  animation: bt-rise-in var(--bt-t-comp) 90ms var(--bt-ease) both;
+}
+.bt-root.bt-closing > .bt-body {
+  opacity: 0;
+  transition: opacity 120ms var(--bt-ease);
+}
+.bt-root.bt-folded .bt-fold-fact {
+  animation: bt-fade-in var(--bt-t-comp) var(--bt-ease) both;
+}
+
+/* While a slider is being dragged only the top of the result follows it; the trades and the tabs wait, blurred, with a
+   label that says why, and fade in when the slider is let go. */
+.bt-rest-wrap {
+  position: relative;
+}
+.bt-rest {
+  transition:
+    filter var(--bt-t-comp) var(--bt-ease),
+    opacity var(--bt-t-comp) var(--bt-ease);
+}
+.bt-rest.bt-stale {
+  filter: blur(1.6px) saturate(0.3);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.bt-rest.bt-fresh {
+  animation: bt-fade-in 600ms var(--bt-ease);
+}
+.bt-stale-note {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--text-normal);
+  color: var(--background-primary);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 0) scale(0.96);
+  pointer-events: none;
+  transition:
+    opacity var(--bt-t-comp) var(--bt-ease),
+    transform var(--bt-t-comp) var(--bt-ease);
+}
+.bt-rest-wrap.bt-stale .bt-stale-note {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+.bt-root.bt-folded .bt-head,
+.bt-root.bt-folded button.bt-fold,
+.bt-root.bt-folded button.bt-fold:hover,
+.bt-root.bt-folded button.bt-fold:active {
+  align-items: center;
+}
+.bt-root.bt-folded .bt-chevron {
+  padding-top: 0;
+}
+
+/* Rule values, bar by bar: a wide table with the date kept in view, and the controls above it. */
+
+.bt-debug-body {
+  margin-top: 4px;
+  min-width: 0;
+}
+.bt-debug-picker {
+  margin: 8px 0 4px;
+}
+.bt-debug-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bt-root .bt-debug-pick {
+  height: auto;
+  padding: 2px 10px;
+  box-shadow: none;
+  background: transparent;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+.bt-root .bt-debug-pick:hover {
+  color: var(--text-normal);
+  background: var(--background-secondary);
+}
+.bt-root .bt-debug-pick[aria-pressed='true'] {
+  color: var(--text-normal);
+  background: var(--background-secondary);
+  border-color: var(--text-normal);
+}
+.bt-root .bt-debug-select {
+  max-width: 100%;
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-debug-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+.bt-debug-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.bt-root .bt-debug-button {
+  height: auto;
+  padding: 3px 10px;
+}
+.bt-root .bt-debug-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.bt-debug-date,
+.bt-debug-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+.bt-debug-filter span {
+  min-width: 0;
+}
+.bt-root .bt-debug-date input[type='date'] {
+  height: auto;
+  padding: 2px 6px;
+  font-size: var(--font-ui-smaller);
+}
+.bt-debug-trade {
+  color: var(--text-muted);
+}
+.bt-debug-status {
+  margin: 6px 0;
+}
+
+.bt-debug-scroll {
+  position: relative;
+  max-height: 520px;
+  overflow: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+.bt-debug-scroll:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+.bt-debug-empty {
+  padding: 8px 10px;
+}
+
+.bt-root table.bt-table.bt-debug-table {
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.bt-root .bt-debug-table th,
+.bt-root .bt-debug-table td {
+  padding: 3px 8px;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.bt-root .bt-debug-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  vertical-align: bottom;
+  background: var(--background-primary);
+  border-bottom: 1px solid var(--text-faint);
+}
+.bt-root .bt-debug-table .bt-debug-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--background-primary);
+  border-right: 1px solid var(--background-modifier-border);
+}
+.bt-root .bt-debug-table thead .bt-debug-sticky {
+  z-index: 3;
+}
+.bt-root .bt-debug-table tbody th {
+  color: var(--text-normal);
+  font-weight: var(--font-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-debug-caption,
+.bt-debug-heading {
+  display: block;
+}
+.bt-debug-caption {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-debug-heading {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-normal);
+}
+.bt-debug-code {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-debug-values {
+  margin-right: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.bt-debug-mark {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-debug-yes .bt-debug-mark {
+  color: var(--bt-good);
+}
+.bt-debug-unknown {
+  font-style: italic;
+}
+.bt-debug-na {
+  color: var(--text-muted);
+}
+.bt-debug-detail {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-debug-idle {
+  opacity: 0.55;
+}
+.bt-root .bt-debug-table td.bt-debug-position {
+  min-width: 11em;
+  white-space: normal;
+}
+.bt-root .bt-debug-table th.bt-debug-what,
+.bt-root .bt-debug-table td.bt-debug-what {
+  width: 26em;
+  min-width: 240px;
+  white-space: normal;
+}
+
+/* A bar with a position held at the close: a shaded row and a bar at its left edge; the Position column says it in words. */
+.bt-root .bt-debug-held > td,
+.bt-root .bt-debug-held > th {
+  background: color-mix(in srgb, var(--bt-strategy) 10%, var(--background-primary));
+}
+.bt-root .bt-debug-held > th.bt-debug-sticky {
+  box-shadow: inset 3px 0 0 var(--bt-strategy);
+}
+/* A short held: the short colour of the price chart. */
+.bt-root .bt-debug-held-short > td,
+.bt-root .bt-debug-held-short > th {
+  background: color-mix(in srgb, var(--bt-benchmark) 10%, var(--background-primary));
+}
+.bt-root .bt-debug-held-short > th.bt-debug-sticky {
+  box-shadow: inset 3px 0 0 var(--bt-benchmark);
+}
+.bt-root .bt-debug-focus > td,
+.bt-root .bt-debug-focus > th {
+  box-shadow: inset 0 2px 0 var(--interactive-accent), inset 0 -2px 0 var(--interactive-accent);
+}
+.bt-root .bt-debug-focus > th.bt-debug-sticky {
+  box-shadow: inset 3px 0 0 var(--interactive-accent), inset 0 2px 0 var(--interactive-accent), inset 0 -2px 0 var(--interactive-accent);
+}
+
+.bt-debug-legend {
+  margin-top: 10px;
+  color: var(--text-muted);
+}
+.bt-debug-legend-title {
+  font-weight: var(--font-semibold);
+}
+.bt-debug-legend-list {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+.bt-debug-legend-list li {
+  display: flex;
+  gap: 10px;
+  padding: 2px 0;
+}
+.bt-debug-legend-caption {
+  flex: none;
+  min-width: 4.5em;
+  color: var(--text-muted);
+}
+.bt-debug-legend-text {
+  min-width: 0;
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+.bt-debug-legend-key {
+  margin-top: 6px;
+  font-size: var(--font-ui-smaller);
+}
+
+/* The question before a file of the whole run is made when it would be large: the text, and a button for each answer. */
+.bt-root .bt-debug-ask {
+  padding: 6px 10px;
+  border-left: 3px solid var(--bt-warning);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+.bt-debug-ask-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* Regimes and crises: a table of the strategy's figures in each state of the market, and one for each market fall. */
+
+.bt-regimes-body .bt-regimes-first {
+  margin-top: 4px;
+}
+
+.bt-root .bt-regimes-scroll {
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.bt-root table.bt-regimes-table {
+  min-width: 560px;
+  margin-top: 0;
+}
+.bt-root .bt-regimes-table td {
+  white-space: nowrap;
+}
+.bt-root .bt-regimes-table thead th {
+  vertical-align: bottom;
+}
+.bt-root .bt-regimes-table .bt-regimes-group th {
+  padding-top: 10px;
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+.bt-regimes-dates {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-root .bt-regimes-states tbody td:first-child {
+  padding-left: 16px;
+}
+
+/* Phase 1: Composable Strategy DAG & Differential Parent Attribution */
+
+.bt-diff-host:empty {
+  display: none;
+}
+
+.bt-diff-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bt-strategy) 7%, transparent);
+  border-left: 2.5px solid var(--bt-strategy);
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-diff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.bt-diff-tag {
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.bt-diff-metrics {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.bt-diff-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-diff-k { color: var(--text-muted); }
+.bt-diff-v { font-weight: var(--font-semibold); }
+.bt-diff-good .bt-diff-v { color: var(--bt-good); }
+.bt-diff-bad .bt-diff-v { color: var(--bt-bad); }
+.bt-diff-neutral .bt-diff-v { color: var(--text-muted); }
+
+.bt-diff-trades {
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+.bt-diff-hoverable {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+/* Reusable `signal`, `regime`, and `universe` DAG block cards */
+.bt-dag {
+  padding: 14px 18px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 12px;
+  background: var(--background-primary);
+}
+
+.bt-dag-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.bt-dag-badge {
+  font-size: 10px;
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bt-strategy) 14%, transparent);
+  color: var(--bt-strategy-ink);
+}
+
+.bt-dag-tickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.bt-dag-exports {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.bt-dag-export {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-dag-export-name {
+  font-weight: var(--font-semibold);
+  color: var(--bt-strategy-ink);
+}
+
+.bt-dag-blast {
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.bt-dag-blast-title {
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+  margin: 0 0 6px;
+}
+
+.bt-root .bt-link-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  height: auto;
+  color: var(--bt-link);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.bt-root .bt-link-btn:hover {
+  text-decoration: underline;
+}
+
+/* Phase 2: Inline X-Ray Clause Ablation (hairline collapsible footer inside rules well + CM6 pills) */
+
+.bt-ablation-host:empty {
+  display: none;
+}
+
+.bt-ablation {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.bt-ablation-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  list-style: none;
+  cursor: pointer;
+  font-size: var(--font-ui-smaller);
+  user-select: none;
+}
+
+.bt-ablation-summary::-webkit-details-marker {
+  display: none;
+}
+
+.bt-ablation-title {
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
+
+.bt-ablation-tally {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.bt-ablation-tag {
+  font-size: 11px;
+  font-weight: var(--font-medium);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.bt-ablation-tag-load-bearing {
+  background: color-mix(in srgb, var(--bt-good) 14%, transparent);
+  color: var(--bt-good);
+}
+
+.bt-ablation-tag-helpful {
+  background: color-mix(in srgb, var(--bt-strategy) 12%, transparent);
+  color: var(--bt-strategy-ink);
+}
+
+.bt-ablation-tag-neutral {
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+
+.bt-ablation-tag-destructive {
+  background: color-mix(in srgb, var(--bt-bad) 14%, transparent);
+  color: var(--bt-bad);
+}
+
+.bt-ablation-tag-muted {
+  background: var(--bt-warn-bg);
+  color: var(--bt-warn-ink);
+}
+
+.bt-ablation-chevron {
+  margin-left: auto;
+  color: var(--text-muted);
+  transition: transform var(--bt-t-micro) var(--bt-ease);
+}
+
+.bt-ablation[open] .bt-ablation-chevron {
+  transform: rotate(90deg);
+}
+
+.bt-ablation-body {
+  margin-top: 8px;
+}
+
+.bt-ablation-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.bt-ablation-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.bt-ablation-commit {
+  margin-left: auto;
+}
+
+.bt-ablation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bt-root .bt-clause {
+  appearance: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  width: 100%;
+  height: auto;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-normal);
+  transition: background-color var(--bt-t-micro) var(--bt-ease);
+}
+
+.bt-root .bt-clause:hover {
+  background: var(--background-modifier-hover);
+}
+
+.bt-root .bt-clause.is-muted {
+  opacity: 0.55;
+}
+
+.bt-root .bt-clause.is-muted .bt-clause-label {
+  text-decoration: line-through;
+}
+
+.bt-clause-label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-monospace);
+}
+
+.bt-clause-pill {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bt-clause-pill-load-bearing {
+  background: color-mix(in srgb, var(--bt-good) 14%, transparent);
+  color: var(--bt-good);
+}
+
+.bt-clause-pill-helpful {
+  background: color-mix(in srgb, var(--bt-strategy) 12%, transparent);
+  color: var(--bt-strategy-ink);
+}
+
+.bt-clause-pill-neutral {
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+
+.bt-clause-pill-destructive {
+  background: color-mix(in srgb, var(--bt-bad) 14%, transparent);
+  color: var(--bt-bad);
+}
+
+.bt-cm-pill {
+  margin-left: 10px;
+  user-select: none;
+  vertical-align: middle;
+}
+
+/* Causal trade highlight ticks on the equity curve */
+.bt-causal-marks .bt-causal-tick {
+  stroke: var(--bt-strategy);
+  stroke-width: 1.5;
+  opacity: 0.75;
+}
+
+/* Phase 3: Always-On Adversarial Stress Envelope, Breaking-Point Readout, & v2 Card Rhythm */
+
+.bt-standalone-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bt-stress-host:empty {
+  display: none;
+}
+
+/* Clean, borderless stress header anchored directly above the chart + stress fan */
+.bt-stress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+}
+
+.bt-stress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.bt-stress-grade {
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  padding: 2px 9px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+
+.bt-stress-grade-robust {
+  background: color-mix(in srgb, var(--bt-good) 15%, transparent);
+  color: var(--bt-good);
+}
+
+.bt-stress-grade-sensitive {
+  background: var(--bt-warn-bg);
+  color: var(--bt-warn-ink);
+}
+
+.bt-stress-grade-fragile {
+  background: color-mix(in srgb, var(--bt-bad) 15%, transparent);
+  color: var(--bt-bad);
+}
+
+.bt-stress-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-stress-kv {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.bt-stress-k {
+  color: var(--text-muted);
+}
+
+.bt-stress-v {
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.bt-stress-bad .bt-stress-v {
+  color: var(--bt-bad);
+}
+
+/* Lightweight segmented axis bar */
+.bt-stress-axes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.bt-root .bt-stress-pill {
+  appearance: none;
+  box-shadow: none;
+  height: auto;
+  font-size: 11px;
+  font-weight: var(--font-medium);
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color var(--bt-t-micro) var(--bt-ease), color var(--bt-t-micro) var(--bt-ease);
+}
+
+.bt-root .bt-stress-pill:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.bt-root .bt-stress-pill.is-active {
+  background: var(--background-secondary);
+  border-color: var(--background-modifier-border);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.bt-root .bt-stress-pill.is-collapsed {
+  color: var(--bt-bad);
+}
+
+.bt-root .bt-stress-pill.is-collapsed.is-active {
+  background: color-mix(in srgb, var(--bt-bad) 12%, transparent);
+  border-color: color-mix(in srgb, var(--bt-bad) 35%, transparent);
+}
+
+/* Stress fan SVG layers inside the main equity chart */
+.bt-stress-fan {
+  fill: var(--bt-strategy);
+  opacity: 0.13;
+}
+
+.bt-stress-fan-robust {
+  fill: var(--bt-good);
+  opacity: 0.11;
+}
+
+.bt-stress-fan-sensitive {
+  fill: var(--bt-warning);
+  opacity: 0.14;
+}
+
+.bt-stress-fan-fragile {
+  fill: var(--bt-bad);
+  opacity: 0.14;
+}
+
+.bt-stress-median {
+  fill: none;
+  stroke: var(--bt-strategy);
+  stroke-width: 1.3;
+  stroke-dasharray: 4 3;
+  opacity: 0.65;
+}
+
+/* v2 expandable classic Buy & Hold scorecard — flat hairline disclosure matching v1 rhythm */
+.bt-classic-drawer {
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: 12px;
+}
+
+.bt-classic-summary {
+  cursor: pointer;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.bt-classic-summary:hover {
+  color: var(--text-normal);
+}
+
+.bt-classic-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+/* Universal AST literal scrubber action bar (inline .bt-scrub tokens styled by 22-params.css) */
+.bt-lit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-lit-msg {
+  color: var(--text-muted);
+  margin-right: auto;
+}
+
+/* Try other parameter values: run controls, the before/after callout, the reading, the dot-line chart and the heatmap. */
+
+.bt-root {
+  --bt-sweep-gain: #2a78d6;
+  --bt-sweep-loss: #e34948;
+}
+.theme-dark .bt-root {
+  --bt-sweep-gain: #3987e5;
+  --bt-sweep-loss: #e66767;
+}
+
+/* Shared with the luck checks: a run button, its progress and pickers. */
+.bt-run-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0;
+}
+.bt-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bt-progress[hidden] {
+  display: none;
+}
+.bt-progress progress {
+  width: 110px;
+}
+.bt-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 10px 0 4px;
+}
+.bt-pickers:empty {
+  display: none;
+}
+.bt-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bt-picker-label {
+  color: var(--text-muted);
+}
+.bt-picker select {
+  font-size: var(--font-ui-small);
+  max-width: 220px;
+}
+
+.bt-sweep-body,
+.bt-luck-body {
+  margin-top: 4px;
+}
+.bt-sweep-intro,
+.bt-luck-intro {
+  margin: 8px 0;
+}
+.bt-sweep-explain {
+  margin-top: 2px;
+}
+
+.bt-sweep-split {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.bt-sweep-split-title {
+  font-weight: var(--font-semibold);
+}
+.bt-sweep-split-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.bt-sweep-split-text {
+  margin: 6px 0 0;
+}
+
+.bt-root ul.bt-sweep-reading {
+  margin: 8px 0 10px;
+  padding-left: 18px;
+}
+.bt-sweep-reading li {
+  margin: 3px 0;
+}
+
+.bt-sweep-mark {
+  stroke: var(--text-faint);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.bt-sweep-ring {
+  fill: none;
+  stroke: var(--text-normal);
+  stroke-width: 1.5;
+}
+
+.bt-sweep-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+/* A heatmap can be wider than the screen, so a finger on it must be able to scroll it sideways. */
+.bt-sweep-scroll .bt-svg {
+  touch-action: pan-x pan-y;
+}
+.bt-sweep-cell-text {
+  fill: var(--text-normal);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.bt-sweep-cell-best {
+  font-weight: 700;
+}
+.bt-sweep-cell-none {
+  fill: var(--text-muted);
+}
+.bt-sweep-declared-outline {
+  fill: none;
+  stroke: var(--text-normal);
+  stroke-width: 2;
+  pointer-events: none;
+}
+.bt-sweep-best-outline {
+  fill: none;
+  stroke: var(--text-normal);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+  pointer-events: none;
+}
+.bt-sweep-hover {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  pointer-events: none;
+}
+.bt-sweep-key {
+  margin-top: 6px;
+}
+.bt-sweep-key .bt-note {
+  margin: 4px 0;
+}
+.bt-sweep-swatch {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 16px;
+  height: 12px;
+  border-radius: 2px;
+  flex: none;
+}
+.bt-sweep-swatch-declared {
+  border: 2px solid var(--text-normal);
+}
+.bt-sweep-swatch-best {
+  border: 1.5px dashed var(--text-normal);
+}
+.bt-sweep-ramp {
+  display: inline-block;
+  width: 64px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.bt-sweep-tip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+.bt-sweep-tip-error {
+  color: var(--text-muted);
+  white-space: normal;
+  max-width: 220px;
+}
+
+.bt-sweep-best {
+  margin: 10px 0;
+}
+.bt-sweep-best code {
+  white-space: nowrap;
+}
+.bt-root .bt-table tr.bt-sweep-row-declared td {
+  font-weight: var(--font-semibold);
+}
+
+/* Picking a variant and writing its values into the block. */
+.bt-sweep-pickable {
+  cursor: pointer;
+}
+.bt-sweep-picked {
+  margin: 10px 0;
+}
+.bt-sweep-picked code {
+  white-space: nowrap;
+}
+.bt-sweep-pick-hint,
+.bt-sweep-applied {
+  color: var(--text-muted);
+}
+.bt-sweep-apply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 6px;
+}
+/* With no parameter that has a range: a number of the rules, with the code around it. */
+.bt-sweep-chip {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--bt-chip-bg);
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+.bt-sweep-picked-outline,
+.bt-sweep-picked-ring {
+  fill: none;
+  stroke: var(--interactive-accent);
+  stroke-width: 2;
+  pointer-events: none;
+}
+.bt-root .bt-table tr.bt-sweep-row-picked td {
+  background: var(--background-modifier-hover);
+}
+.bt-root .bt-table tr.bt-sweep-pickable:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+/* Was it luck?: reshuffled history, random entries and walk-forward. */
+
+.bt-root {
+  --bt-luck-sim: #b6b4ab;
+  --bt-luck-walk: #1baf7a;
+  --bt-luck-hindsight: #898781;
+  --bt-luck-band: color-mix(in srgb, var(--text-normal) 7%, transparent);
+}
+.theme-dark .bt-root {
+  --bt-luck-sim: #6b6a64;
+  --bt-luck-walk: #199e70;
+}
+
+.bt-luck-seed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+  color: var(--text-muted);
+}
+.bt-luck-seed[hidden] {
+  display: none;
+}
+
+.bt-luck-check {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.bt-luck-heading {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+.bt-luck-verdict {
+  margin: 6px 0 8px;
+}
+.bt-luck-how {
+  margin-top: 8px;
+}
+.bt-luck-how strong {
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.bt-luck-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 4px 20px;
+}
+.bt-luck-pair.bt-luck-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bt-luck-hist {
+  min-width: 0;
+}
+.bt-luck-hist-title {
+  margin-top: 8px;
+  color: var(--text-muted);
+}
+
+.bt-luck-bar {
+  fill: var(--bt-luck-sim);
+}
+.bt-luck-band {
+  fill: var(--bt-luck-band);
+}
+.bt-luck-mark {
+  stroke: var(--bt-strategy);
+  stroke-width: 2;
+}
+.bt-luck-hl {
+  fill: var(--background-modifier-hover);
+  pointer-events: none;
+}
+.bt-luck-boundary {
+  stroke: var(--background-modifier-border);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.bt-luck-line-walk {
+  stroke: var(--bt-luck-walk);
+}
+.bt-luck-line-hindsight {
+  stroke: var(--bt-luck-hindsight);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.bt-luck-dot-walk {
+  fill: var(--bt-luck-walk);
+}
+.bt-luck-dot-hindsight {
+  fill: var(--bt-luck-hindsight);
+}
+
+.bt-swatch.bt-luck-swatch-sim {
+  width: 10px;
+  height: 10px;
+  background: var(--bt-luck-sim);
+}
+.bt-swatch.bt-luck-swatch-band {
+  width: 14px;
+  height: 10px;
+  background: var(--bt-luck-band);
+  border-radius: 0;
+}
+.bt-swatch.bt-luck-swatch-walk {
+  background: var(--bt-luck-walk);
+}
+.bt-swatch.bt-luck-swatch-hindsight {
+  background: repeating-linear-gradient(to right, var(--bt-luck-hindsight) 0 5px, transparent 5px 8px);
+}
+.bt-luck-tip-row {
+  display: grid;
+  grid-template-columns: 14px auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The block's tries and versions: the line under the figures, the overfitting check of a sweep, and the Versions section. */
+
+.bt-root {
+  --bt-diff-added: #2a78d6;
+  --bt-diff-removed: #e34948;
+}
+.theme-dark .bt-root {
+  --bt-diff-added: #3987e5;
+  --bt-diff-removed: #e66767;
+}
+
+.bt-figures-note {
+  margin: -6px 0 12px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.bt-figures-note:empty {
+  display: none;
+}
+
+.bt-ledger-reset {
+  flex-wrap: wrap;
+}
+.bt-ledger-ask {
+  flex: 1 1 220px;
+}
+
+.bt-sweep-pbo {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.bt-sweep-pbo-title {
+  font-weight: var(--font-semibold);
+}
+.bt-sweep-pbo-text {
+  margin: 6px 0 0;
+}
+
+.bt-root ol.bt-versions-list {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.bt-version {
+  padding: 10px 0;
+  border-top: 1px solid var(--background-modifier-border);
+  min-width: 0;
+}
+.bt-version-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.bt-version-when {
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.bt-version-tag {
+  padding: 0 6px;
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-version-figures {
+  margin-top: 2px;
+}
+.bt-version-change {
+  color: var(--text-muted);
+}
+.bt-version .bt-run-row {
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.bt-root pre.bt-version-diff {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  font-size: var(--font-ui-smaller);
+  white-space: pre;
+}
+.bt-root pre.bt-version-diff[hidden] {
+  display: none;
+}
+.bt-diff-line {
+  display: block;
+}
+.bt-diff-added {
+  color: var(--bt-diff-added);
+  background: color-mix(in srgb, var(--bt-diff-added) 10%, transparent);
+}
+.bt-diff-removed {
+  color: var(--bt-diff-removed);
+  background: color-mix(in srgb, var(--bt-diff-removed) 10%, transparent);
+}
+.bt-diff-same {
+  color: var(--text-muted);
+}
+
+/* Phase 4: Inverse Backtesting (Brush-to-Contrast Popover & Click-Any-Bar Counterfactual HUD) */
+
+.bt-inverse-host:empty {
+  display: none;
+}
+
+.bt-inverse-host {
+  margin-top: 12px;
+}
+
+.bt-inverse-pop,
+.bt-probe-hud {
+  padding: 12px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-left: 3px solid var(--bt-strategy);
+  border-radius: 10px;
+  background: var(--background-primary);
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-inverse-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bt-inverse-title {
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+  margin-right: auto;
+}
+
+.bt-inverse-tax {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--bt-warn-bg);
+  color: var(--bt-warn-ink);
+  font-size: 11px;
+}
+
+.bt-inverse-close {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 6px;
+}
+
+.bt-inverse-table {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.bt-inverse-sig td {
+  font-weight: var(--font-semibold);
+}
+
+.bt-probe-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 7px 10px;
+  margin-top: 6px;
+  border-radius: 8px;
+  background: var(--background-secondary);
+}
+
+.bt-probe-clause {
+  font-family: var(--font-monospace);
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+}
+
+.bt-probe-vals {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-probe-cf {
+  margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Price chart brush selection overlay */
+.bt-brush-rect {
+  fill: var(--bt-strategy);
+  fill-opacity: 0.16;
+  stroke: var(--bt-strategy);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+
+/* Phase 5: Ambient "In Book" Evaluation Lens */
+
+.bt-head-tools {
+  align-items: center;
+}
+
+.bt-lens-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  margin-right: 4px;
+}
+
+.bt-root .bt-lens-btn {
+  appearance: none;
+  border: none;
+  box-shadow: none;
+  height: auto;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: var(--font-medium);
+  padding: 3px 9px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--bt-t-micro) var(--bt-ease), color var(--bt-t-micro) var(--bt-ease);
+}
+
+.bt-root .bt-lens-btn:hover {
+  color: var(--text-normal);
+}
+
+.bt-root .bt-lens-btn.is-active {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text-normal) 10%, transparent);
+}
+
+@container bt-result (max-width: 520px) {
+  .bt-root .bt-lens-btn {
+    padding: 3px 7px;
+  }
+}
+
+.bt-book-host:empty {
+  display: none;
+}
+
+.bt-book {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-book-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--background-secondary);
+}
+
+.bt-book-title {
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.bt-book-w {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.bt-book-slider {
+  width: 120px;
+}
+
+.bt-book-opt {
+  margin-left: auto;
+}
+
+.bt-book-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bt-book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.bt-book-kpi {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--background-secondary);
+}
+
+.bt-book-kpi-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.bt-book-kpi-val {
+  font-size: 16px;
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.bt-book-kpi-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+
+.bt-book-kpi-good .bt-book-kpi-val { color: var(--bt-good); }
+.bt-book-kpi-bad .bt-book-kpi-val { color: var(--bt-bad); }
+
+.bt-book-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.bt-book-sec-title {
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+  margin: 0 0 6px;
+}
+
+.bt-book-red-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-book-red-name { font-weight: var(--font-medium); }
+.bt-book-red-val { color: var(--text-muted); }
+
+.bt-book-ticket {
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: 10px;
+}
+
+.bt-book-ticket summary {
+  cursor: pointer;
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+}
+
+.bt-book-ticket summary:hover {
+  color: var(--text-normal);
+}
+
+/* Phase 6: Continuous Reality Tape, Event-Sourced Fills, & Executable Kill-Switches */
+
+.bt-lifecycle {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bt-ks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-ks-halted {
+  background: color-mix(in srgb, var(--bt-bad) 12%, transparent);
+  border-left: 3px solid var(--bt-bad);
+  color: var(--bt-bad);
+}
+
+.bt-ks-warning {
+  background: var(--bt-warn-bg);
+  border-left: 3px solid var(--bt-warning);
+  color: var(--bt-warn-ink);
+}
+
+.bt-ks-badge {
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.03em;
+}
+
+.bt-ks-detail {
+  color: var(--text-normal);
+}
+
+.bt-life-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--background-secondary);
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-life-status {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-life-status.is-live {
+  color: var(--bt-good);
+  font-weight: var(--font-semibold);
+}
+
+.bt-life-status.is-draft {
+  color: var(--bt-warn-ink);
+  font-weight: var(--font-semibold);
+}
+
+.bt-life-deploy {
+  margin-left: auto;
+}
+
+.bt-shortfall {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 0 2px;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-sf-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.bt-sf-k { color: var(--text-muted); }
+.bt-sf-v { font-weight: var(--font-semibold); }
+.bt-sf-good .bt-sf-v { color: var(--bt-good); }
+.bt-sf-warn .bt-sf-v { color: var(--bt-warn-ink); }
+.bt-sf-bad .bt-sf-v { color: var(--bt-bad); }
+
+/* Reality Tape SVG layers inside the main equity chart */
+.bt-live-divider {
+  stroke: var(--bt-good);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.bt-live-label {
+  fill: var(--bt-good);
+  font-weight: var(--font-semibold);
+}
+
+.bt-live-cone {
+  fill: var(--bt-good);
+  opacity: 0.13;
+}
+
+.bt-line-realized {
+  fill: none;
+  stroke: var(--bt-benchmark);
+  stroke-width: 2;
+}
+
+/* Today's Orders kill-switch banner + 1-click Confirm Fill button */
+.bt-orders-ks-host:empty {
+  display: none;
+}
+
+.bt-orders-ks-host {
+  margin: 0 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bt-orders-confirm {
+  margin-left: 8px;
+  font-size: 11px;
+  padding: 2px 8px;
+}
+
+/* Comparing and combining strategies. Series colours keep a fixed order and are never cycled. */
+
+.bt-root {
+  --bt-cat-1: #2a78d6;
+  --bt-cat-2: #eb6834;
+  --bt-cat-3: #1baf7a;
+  --bt-cat-4: #eda100;
+  --bt-cat-5: #e87ba4;
+  --bt-cat-6: #008300;
+  --bt-cat-7: #6250d6;
+  --bt-cat-8: #e34948;
+  --bt-cmp-pos: #2a78d6;
+  --bt-cmp-neg: #e34948;
+}
+.theme-dark .bt-root {
+  --bt-cat-1: #3987e5;
+  --bt-cat-2: #d95926;
+  --bt-cat-3: #199e70;
+  --bt-cat-4: #c98500;
+  --bt-cat-5: #d55181;
+  --bt-cat-6: #0ca30c;
+  --bt-cat-7: #9085e9;
+  --bt-cat-8: #e66767;
+  --bt-cmp-pos: #3987e5;
+  --bt-cmp-neg: #e66767;
+}
+
+.bt-cmp-c1 { --c: var(--bt-cat-1); }
+.bt-cmp-c2 { --c: var(--bt-cat-2); }
+.bt-cmp-c3 { --c: var(--bt-cat-3); }
+.bt-cmp-c4 { --c: var(--bt-cat-4); }
+.bt-cmp-c5 { --c: var(--bt-cat-5); }
+.bt-cmp-c6 { --c: var(--bt-cat-6); }
+.bt-cmp-c7 { --c: var(--bt-cat-7); }
+.bt-cmp-c8 { --c: var(--bt-cat-8); }
+/* The combined portfolio is the one line that is not a strategy, so it takes the text colour, not a series colour. */
+.bt-cmp-all { --c: var(--text-normal); }
+
+.bt-root .bt-cmp-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.bt-cmp-mark {
+  flex: none;
+  min-width: 1ch;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bt-cmp-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bt-root .bt-cmp-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 250px));
+  gap: 4px 18px;
+  margin-top: 10px;
+}
+.bt-cmp-key {
+  min-width: 0;
+}
+.bt-cmp-key .bt-key-value {
+  flex: none;
+  margin-left: auto;
+}
+
+.bt-cmp-line {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.bt-cmp-line-thin {
+  stroke-width: 1.5;
+}
+.bt-cmp-line-main {
+  stroke-width: 2.5;
+}
+.bt-cmp-leader {
+  stroke: var(--c);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.bt-cmp-end {
+  fill: var(--c);
+}
+.bt-cmp-end-mark {
+  fill: var(--text-normal);
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.bt-cmp-dot {
+  fill: var(--c);
+  stroke: var(--background-primary);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.bt-cmp-tip-row {
+  display: grid;
+  grid-template-columns: 10px 1.2ch minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.bt-cmp-tip .bt-cmp-name {
+  max-width: 190px;
+}
+
+.bt-root .bt-cmp-scroll {
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.bt-cmp-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.bt-root .bt-cmp-table th,
+.bt-root .bt-cmp-corr th {
+  vertical-align: bottom;
+}
+.bt-root .bt-cmp-table th.bt-num {
+  min-width: 4.5em;
+}
+.bt-root .bt-cmp-table td.bt-num {
+  white-space: nowrap;
+}
+.bt-root .bt-cmp-name-cell {
+  color: var(--text-normal);
+  font-weight: var(--font-normal);
+  max-width: 14em;
+}
+.bt-root .bt-cmp-combined td {
+  font-weight: var(--font-semibold);
+  border-bottom-color: var(--text-faint);
+}
+
+.bt-cmp-heading {
+  margin: 18px 0 6px;
+  font-weight: var(--font-semibold);
+}
+.bt-cmp-sentence {
+  margin-top: 14px;
+}
+.bt-root table.bt-cmp-corr {
+  border-collapse: separate;
+  border-spacing: 2px;
+  margin-top: 0;
+}
+.bt-root .bt-cmp-corr th,
+.bt-root .bt-cmp-corr td {
+  padding: 3px 6px;
+  white-space: nowrap;
+  border-bottom: none;
+}
+.bt-root .bt-cmp-corr td.bt-num {
+  min-width: 3.2em;
+  text-align: center;
+  border-radius: var(--radius-s);
+}
+.bt-root .bt-cmp-corr th.bt-num {
+  text-align: center;
+}
+.bt-root .bt-cmp-corr th.bt-cmp-name-cell {
+  position: sticky;
+  left: 0;
+  padding-left: 0;
+  background: var(--background-primary);
+}
+.bt-root .bt-cmp-corr .bt-cmp-self {
+  background: var(--background-secondary);
+}
+.bt-root .bt-cmp-corr .bt-cmp-pos {
+  background: color-mix(in srgb, var(--bt-cmp-pos) var(--bt-cmp-tint), transparent);
+}
+.bt-root .bt-cmp-corr .bt-cmp-neg {
+  background: color-mix(in srgb, var(--bt-cmp-neg) var(--bt-cmp-tint), transparent);
+}
+
+/* A narrow card: each strategy in the figures table is a name over its four values, and the matrix shrinks to numbers. */
+.bt-cmp-scroll {
+  container-type: inline-size;
+}
+@container (max-width: 460px) {
+  .bt-root .bt-cmp-table,
+  .bt-root .bt-cmp-table thead,
+  .bt-root .bt-cmp-table tbody {
+    display: block;
+  }
+  .bt-root .bt-cmp-table tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--background-modifier-border);
+  }
+  .bt-root .bt-cmp-table th,
+  .bt-root .bt-cmp-table td {
+    padding: 0;
+    border: none;
+  }
+  .bt-root .bt-cmp-table th:first-child {
+    display: none;
+  }
+  .bt-root .bt-cmp-table th.bt-num,
+  .bt-root .bt-cmp-table td.bt-num {
+    min-width: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .bt-root .bt-cmp-table td.bt-cmp-name-cell {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  .bt-root .bt-cmp-combined {
+    border-bottom-color: var(--text-faint);
+  }
+
+  .bt-root .bt-cmp-corr .bt-cmp-name {
+    display: none;
+  }
+  .bt-root .bt-cmp-corr .bt-cmp-who {
+    gap: 4px;
+  }
+  .bt-root table.bt-cmp-corr {
+    border-spacing: 1px;
+  }
+  .bt-root .bt-cmp-corr th,
+  .bt-root .bt-cmp-corr td {
+    padding: 3px 1px;
+    font-size: 11px;
+  }
+  .bt-root .bt-cmp-corr td.bt-num {
+    min-width: 0;
+  }
+}
+
+/* The forward test block: four tiles, then what they are compared with, the log and the frozen rules. */
+
+/* Four tiles in two columns, or in four once there is room, so none is left alone on a row. */
+.bt-fwd-tiles-box {
+  container-type: inline-size;
+  margin: 14px 0 8px;
+}
+.bt-fwd-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@container (min-width: 480px) {
+  .bt-fwd-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.bt-fwd-link {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.bt-fwd-log {
+  margin-top: 14px;
+}
+.bt-fwd-heading {
+  font-weight: var(--font-semibold);
+}
+.bt-fwd-log .bt-button {
+  margin-top: 2px;
+}
+
+/* One line for each bar where today's prices give other orders than the log; a long message wraps at any word. */
+.bt-fwd-revisions {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+.bt-fwd-revisions li {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+/* The account block: its orders, "How to split" (also under a weighted compare block), and the fills against the signals. */
+
+.bt-acct-heading,
+.bt-split-heading {
+  margin: 18px 0 6px;
+  font-weight: var(--font-semibold);
+}
+
+/* As in the orders window, a purchase and a sale are told apart by their words, not by colour. */
+.bt-root .bt-acct-buy td:nth-child(2),
+.bt-root .bt-acct-sell td:nth-child(2) {
+  font-weight: var(--font-semibold);
+}
+.bt-root .bt-acct-none td {
+  color: var(--text-muted);
+}
+.bt-root .bt-acct-orders td,
+.bt-root .bt-acct-trades td,
+.bt-root .bt-split-table td.bt-num {
+  white-space: nowrap;
+}
+/* Which strategy each order comes from can run long; it wraps rather than widening the table. */
+.bt-root .bt-acct-orders td:last-child {
+  white-space: normal;
+  min-width: 14em;
+  color: var(--text-muted);
+}
+
+.bt-acct-total {
+  margin: 10px 0 6px;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+.bt-root .bt-acct-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.bt-acct-part {
+  padding: 6px 10px;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+}
+.bt-acct-part dt {
+  color: var(--text-muted);
+}
+.bt-acct-part dd {
+  margin: 2px 0 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-root .bt-acct-off-plan td,
+.bt-root .bt-acct-waiting td {
+  color: var(--text-muted);
+}
+
+.bt-acct-suggested {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+.bt-acct-suggested code {
+  user-select: all;
+}
+
+.bt-acct-form {
+  margin: 10px 0;
+}
+.bt-acct-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px 12px;
+  margin-bottom: 10px;
+}
+.bt-acct-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.bt-acct-field select {
+  width: 100%;
+  min-width: 0;
+}
+.bt-acct-label {
+  color: var(--text-muted);
+}
+
+.bt-split {
+  margin-top: 8px;
+}
+.bt-root .bt-split-written td {
+  font-weight: var(--font-semibold);
+}
+.bt-root .bt-split-table th.bt-num {
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bt-split-name {
+  white-space: nowrap;
+}
+.bt-split-use {
+  white-space: nowrap;
+}
+
+/* Today's orders: a group for each kind, each heading with a few words of its rule and a count; a row for each order,
+   watch or problem, with a tag for what to do. */
+.modal.bt-orders-modal {
+  width: 640px;
+  max-width: 94vw;
+}
+/* In the sidebar the list takes the pane's width, and its rows go narrow as in a narrow window. */
+.view-content.bt-orders-pane {
+  padding: 12px 14px 20px;
+}
+
+.bt-orders {
+  container: bt-orders / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+.bt-orders-status,
+.bt-orders-empty {
+  margin: 20px 0;
+  color: var(--text-muted);
+}
+.bt-orders-muted {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+p.bt-orders-muted {
+  margin: 0;
+}
+
+.bt-orders-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.bt-orders-asof {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+.bt-orders-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bt-orders .bt-orders-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-size: var(--font-ui-smaller);
+}
+.bt-orders .bt-orders-button.bt-orders-quiet {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+}
+.bt-orders-icon {
+  display: inline-flex;
+}
+.bt-orders-icon .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.bt-orders-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bt-orders-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-weight: var(--font-semibold);
+}
+.bt-orders-rule {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+}
+.bt-orders-count {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  font-variant-numeric: tabular-nums;
+}
+.bt-orders-list,
+.bt-orders-fills {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Nothing to do is an answer, with a check mark. */
+.bt-orders-none {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+}
+.bt-orders-none svg {
+  flex: none;
+  color: var(--bt-good);
+}
+.bt-orders-none b {
+  color: var(--text-normal);
+}
+
+/* A row: the tag, who and what, the price at the right; a watch row has the nearness under it. */
+.bt-orders-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+}
+.bt-orders-action {
+  justify-self: start;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: var(--background-modifier-hover);
+  font-size: 11px;
+  font-weight: var(--font-bold);
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.bt-orders-buy,
+.bt-orders-cover {
+  background: color-mix(in srgb, var(--bt-strategy) 15%, transparent);
+  color: var(--bt-strategy-ink);
+}
+.bt-orders-sell,
+.bt-orders-short {
+  background: color-mix(in srgb, var(--bt-bad) 14%, transparent);
+  color: var(--bt-bad);
+}
+.bt-orders-fix {
+  background: color-mix(in srgb, var(--bt-warn-dot) 20%, transparent);
+  color: var(--bt-warn-ink);
+}
+.bt-orders-what {
+  min-width: 0;
+}
+.bt-orders-who {
+  overflow-wrap: anywhere;
+}
+.bt-orders-ticker {
+  font-weight: var(--font-semibold);
+}
+.bt-orders-sep {
+  color: var(--text-muted);
+}
+.bt-orders-px {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bt-orders-px small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.bt-orders-prox {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+.bt-orders-bar {
+  position: relative;
+  flex: 1 1 64px;
+  min-width: 48px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--background-secondary);
+  overflow: hidden;
+}
+.bt-orders-away {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.bt-orders-bar i {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bt-warn-dot) 35%, transparent), var(--bt-warn-dot));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 1s var(--bt-ease);
+}
+
+.bt-orders .bt-orders-link {
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  color: var(--bt-link);
+  text-align: left;
+  cursor: pointer;
+}
+.bt-orders .bt-orders-link:hover {
+  background: none;
+  color: var(--text-accent-hover);
+  text-decoration: underline;
+}
+
+.bt-orders-hold {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+/* Holdings start folded, with their counts in the heading; the strategies in cash come last. */
+.bt-orders-holdings > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.bt-orders-holdings > summary::-webkit-details-marker {
+  display: none;
+}
+.bt-orders-holdings > summary::before {
+  content: '';
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 0 2px;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: rotate(-45deg);
+  transition: transform var(--bt-t-comp) var(--bt-ease);
+}
+.bt-orders-holdings[open] > summary::before {
+  transform: rotate(45deg);
+}
+.bt-orders-quiet {
+  animation: bt-rise-in var(--bt-t-comp) var(--bt-ease) both;
+}
+.bt-orders-quiet-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 6px 2px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.bt-orders-fills li {
+  padding: 2px 0;
+}
+
+.bt-orders-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-orders .bt-orders-help {
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--bt-link);
+  font: inherit;
+  cursor: pointer;
+}
+.bt-orders .bt-orders-help:hover {
+  background: none;
+  text-decoration: underline;
+}
+.bt-orders .bt-orders-link:focus-visible,
+.bt-orders .bt-orders-help:focus-visible {
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+/* In a narrow window the price goes under who and what. */
+@container bt-orders (max-width: 440px) {
+  .bt-orders-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .bt-orders-px {
+    grid-column: 2;
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+/* The `backtests` block: every strategy in one table of six columns that fit a note. The line above the table says how
+   many, the last bar of their prices and when the figures were worked out. */
+
+.bt-dash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.bt-dash-head .bt-title {
+  margin-right: auto;
+}
+.bt-dash-summary {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+.bt-dash-wide {
+  container: bt-dash / inline-size;
+  margin-top: 8px;
+}
+.bt-root table.bt-dash-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.bt-root .bt-dash-table th,
+.bt-root .bt-dash-table td {
+  padding: 7px 6px;
+  border: none;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: transparent;
+  vertical-align: middle;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.bt-root .bt-dash-table th {
+  padding-bottom: 6px;
+  vertical-align: bottom;
+  font-weight: var(--font-normal);
+}
+.bt-root .bt-dash-table tbody tr {
+  transition: background var(--bt-t-micro) var(--bt-ease);
+}
+.bt-root .bt-dash-table tbody tr:hover {
+  background: var(--background-modifier-hover);
+}
+
+.bt-dash .bt-dash-sort,
+.bt-dash .bt-dash-link {
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.bt-dash .bt-dash-sort {
+  padding: 3px 4px;
+  border-radius: 5px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-dash .bt-dash-sort:hover {
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-normal);
+}
+.bt-dash th[aria-sort='ascending'] .bt-dash-sort,
+.bt-dash th[aria-sort='descending'] .bt-dash-sort {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+.bt-dash th[aria-sort='ascending'] .bt-dash-sort::after {
+  content: ' \2191';
+}
+.bt-dash th[aria-sort='descending'] .bt-dash-sort::after {
+  content: ' \2193';
+}
+
+.bt-dash .bt-dash-link {
+  display: block;
+  color: var(--text-normal);
+}
+.bt-dash .bt-dash-link:hover {
+  background: none;
+  box-shadow: none;
+}
+.bt-dash .bt-dash-sort:focus-visible,
+.bt-dash .bt-dash-link:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+.bt-dash-name {
+  display: block;
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+.bt-dash-link:hover .bt-dash-name {
+  color: var(--text-accent-hover);
+  text-decoration: underline;
+}
+.bt-dash-sub {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: var(--font-normal);
+  white-space: nowrap;
+}
+.bt-dash-stale {
+  color: var(--bt-warn-ink);
+}
+.bt-root .bt-dash-table .bt-dash-first {
+  min-width: 9em;
+  text-align: left;
+}
+.bt-root .bt-dash-table .bt-num {
+  text-align: right;
+  white-space: nowrap;
+}
+.bt-dash-value {
+  font-weight: var(--font-semibold);
+}
+.bt-root .bt-dash-table td.bt-num .bt-dash-sub {
+  max-width: 11em;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bt-root .bt-dash-table .bt-dash-spark {
+  width: 68px;
+}
+.bt-dash-spark .bt-spark {
+  display: block;
+}
+.bt-root .bt-dash-table .bt-dash-state {
+  text-align: left;
+  font-size: var(--font-ui-smaller);
+}
+.bt-dash-state .bt-fold-held {
+  display: flex;
+}
+/* The orders due, or the near-order chip, on a line of its own whose height is kept while the chip is on its way. */
+.bt-dash-next {
+  display: flex;
+  flex-direction: column;
+  min-height: 1.4em;
+  margin-top: 2px;
+  color: var(--text-muted);
+}
+.bt-root .bt-dash-table .bt-dash-state {
+  min-width: 9em;
+}
+.bt-dash-next.bt-dash-near {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 1px 8px 1px 6px;
+  border-radius: 10px;
+  background: var(--bt-warn-bg, color-mix(in srgb, var(--bt-warn-dot) 18%, transparent));
+  color: var(--bt-warn-ink);
+  font-weight: var(--font-semibold);
+  line-height: 1.3;
+  animation: bt-fade-in var(--bt-t-comp) var(--bt-ease) both;
+}
+.bt-dash-order {
+  color: var(--text-normal);
+  white-space: nowrap;
+}
+.bt-dash-none {
+  color: var(--text-muted);
+}
+
+/* A row still running keeps its place with a shimmer where its figures will be. */
+.bt-dash-sk {
+  display: inline-block;
+  width: 4em;
+  height: 10px;
+  vertical-align: middle;
+}
+.bt-dash-spark .bt-dash-sk {
+  width: 68px;
+  height: 22px;
+}
+.bt-dash-running .bt-dash-sub {
+  color: var(--text-muted);
+}
+
+/* A strategy that could not run: the tag, the message cut short, and its fix. The cell gives no width to the table, so
+   a long message wraps inside the columns it spans instead of widening the table. */
+.bt-root .bt-dash-table td.bt-dash-msg {
+  max-width: 0;
+}
+.bt-dash-msgtext {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  white-space: normal;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+.bt-dash-msgtext .bt-button {
+  font-size: var(--font-ui-smaller);
+}
+
+/* In a narrow pane each row is a small grid: the name with the return and the drawdown beside it, and what it holds and
+   what is near under them, as on a folded result. The sparkline and the Sharpe ratio go; under 420 px the drawdown too. */
+@container bt-dash (max-width: 560px) {
+  .bt-root table.bt-dash-table,
+  .bt-root .bt-dash-table thead,
+  .bt-root .bt-dash-table tbody {
+    display: block;
+  }
+  .bt-root .bt-dash-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 8.5em 6em;
+    align-items: center;
+    gap: 0 10px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--background-modifier-border);
+  }
+  .bt-root .bt-dash-table th,
+  .bt-root .bt-dash-table td {
+    border-bottom: none;
+  }
+  .bt-root .bt-dash-table .bt-dash-spark,
+  .bt-root .bt-dash-table .bt-dash-sharpe,
+  .bt-root .bt-dash-table th.bt-dash-state {
+    display: none;
+  }
+  .bt-root .bt-dash-table td.bt-dash-state,
+  .bt-root .bt-dash-table td.bt-dash-msg {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  .bt-root .bt-dash-table td.bt-dash-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+    min-width: 0;
+    padding-top: 0;
+  }
+  .bt-dash-state .bt-dash-next {
+    margin-top: 0;
+  }
+  .bt-root .bt-dash-table .bt-dash-first {
+    min-width: 0;
+  }
+}
+@container bt-dash (max-width: 420px) {
+  .bt-root .bt-dash-table tr {
+    grid-template-columns: minmax(0, 1fr) 8.5em;
+  }
+  .bt-root .bt-dash-table th:nth-child(4),
+  .bt-root .bt-dash-table td:nth-child(4):not(.bt-dash-msg) {
+    display: none;
+  }
+}
+
+/* The count of today's orders in the status bar. */
+
+.bt-badge.bt-badge-hidden {
+  display: none;
+}
+.bt-badge:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+}
+
+/* A dot after the text: some strategy could not be checked or has old prices. The tooltip says which. */
+.bt-badge-warning::after,
+.bt-badge-error::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--text-warning);
+}
+.bt-badge-error::after {
+  background: var(--text-error);
+}
+
+/* Trigger prices: the positions table's "Next close" column, and the closes to watch in the orders window. */
+
+/* A sentence or two a cell, so the column takes a reader's width rather than squeezing the numbers beside it. */
+.bt-root .bt-table td.bt-next-close {
+  min-width: 16em;
+  max-width: 34em;
+}
+.bt-root .bt-table td.bt-next-close-waiting {
+  color: var(--text-muted);
+}
+.bt-next-close-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* A close to watch is not an order yet: its tag is outlined, where an order's is filled. */
+.bt-orders-watch .bt-orders-action {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+.bt-diag-error {
+  --bt-wave: var(--text-error);
+}
+.bt-diag-warning {
+  --bt-wave: var(--text-warning);
+}
+
+/* CodeMirror puts the message inside its own tooltip box, which is the element that needs the frame. When the window has
+   not room for all of the box on its side of the line, CodeMirror makes the box shorter, and the rest scrolls. */
+.cm-editor .cm-tooltip.bt-diag-frame {
+  max-width: min(420px, 90vw);
+  overflow-y: auto;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-s);
+}
+/* A hover card laid out out of sight, to learn its height before it opens. */
+.cm-editor .cm-tooltip.bt-measure {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.bt-diag-tip {
+  padding: 6px 9px;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+}
+.bt-diag-tip-row + .bt-diag-tip-row {
+  margin-top: 4px;
+}
+.bt-diag-tip-kind {
+  font-weight: var(--font-semibold);
+}
+.bt-diag-tip-error .bt-diag-tip-kind {
+  color: var(--bt-bad);
+}
+.bt-diag-tip-warning .bt-diag-tip-kind {
+  color: var(--bt-warn-ink);
+}
+
+.bt-setting-error {
+  margin-top: 4px;
+  color: var(--bt-bad);
+  font-size: var(--font-ui-smaller);
+}
+.bt-setting-error:empty {
+  display: none;
+}
+
+.bt-diag-tip {
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+/* Each fix on its own line: the button, and what the word it writes is. */
+.bt-fix-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin-top: 4px;
+}
+.bt-fix-detail {
+  color: var(--text-muted);
+}
+/* "Make 200 a parameter" stands apart from a problem or help above it. */
+.bt-param-offer:first-child {
+  margin-top: 0;
+}
+.bt-diag-tip-row + .bt-param-offer,
+.bt-help + .bt-param-offer {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.bt-param-offer .bt-fix-detail {
+  font-family: var(--font-monospace);
+}
+.bt-fix {
+  padding: 1px 8px;
+  height: auto;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.bt-help {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.bt-diag-tip-row + .bt-help {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.bt-help-sig {
+  font-family: var(--font-monospace);
+  font-weight: var(--font-semibold);
+}
+.bt-help-text {
+  color: var(--text-normal);
+}
+.bt-help-example {
+  padding: 2px 6px;
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  white-space: pre-wrap;
+}
+
+/* A ticker from a lookup carries a company name, which can be long; the ticker stays whole. */
+.bt-suggest-hit .bt-suggest-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The suggestion under a problem in the list shown instead of a result. */
+.bt-error-hint {
+  display: block;
+  margin: 2px 0 0 56px;
+  color: var(--text-muted);
+}
+
+/* The value of the word under the pointer on the block's ticker, under its help, from the saved prices. */
+.bt-hover-value {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  animation: bt-fade-in var(--bt-t-comp) var(--bt-ease) both;
+}
+.bt-hv-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.bt-hv-label {
+  color: var(--text-muted);
+}
+.bt-hv-value {
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+.bt-hv-close,
+.bt-hv-foot {
+  color: var(--text-muted);
+}
+.bt-hv-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.bt-hv-line {
+  fill: none;
+  stroke: var(--bt-strategy, var(--interactive-accent));
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.bt-hv-closes {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.2;
+  stroke-dasharray: 2 3;
+}
+
+.bt-llm-root {
+  /* The error list classes of a strategy block read this, and it is only set inside .bt-root there. */
+  --bt-critical: #d03b3b;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.bt-llm-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 96px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.45;
+}
+/* The rename window has the look of the drafting window. */
+.bt-rename-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+.bt-llm-privacy {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-llm-hint,
+.bt-llm-message {
+  margin: 12px 0 0;
+}
+.bt-llm-hint {
+  color: var(--text-muted);
+}
+.bt-llm-message {
+  padding-left: 13px;
+}
+
+.bt-llm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.bt-llm-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--text-muted);
+}
+.bt-llm-spinner {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--background-modifier-border);
+  border-top-color: var(--text-muted);
+  border-radius: 50%;
+  animation: bt-llm-spin 0.9s linear infinite;
+}
+@keyframes bt-llm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bt-llm-spinner {
+    animation: none;
+  }
+}
+
+.bt-llm-label {
+  margin-top: 16px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-llm-source {
+  margin-top: 4px;
+  max-height: 320px;
+  overflow: auto;
+}
+.bt-llm-notes {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+.bt-llm-notes li {
+  margin: 3px 0;
+}
+.bt-llm-title {
+  margin-top: 16px;
+}
+
+.modal.bt-gallery-modal {
+  width: 880px;
+  max-width: 94vw;
+}
+
+.bt-gallery {
+  container: bt-gallery / inline-size;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.bt-gallery-body {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 16px;
+  height: min(62vh, 520px);
+}
+
+.bt-gallery-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.bt-gallery-list:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -1px;
+}
+.bt-gallery-item {
+  padding: 8px 10px;
+  border-left: 3px solid transparent;
+  border-bottom: 1px solid var(--background-modifier-border);
+  cursor: pointer;
+}
+.bt-gallery-item:last-child {
+  border-bottom: none;
+}
+.bt-gallery-item:hover {
+  background: var(--background-modifier-hover);
+}
+.bt-gallery-item[aria-selected='true'] {
+  background: var(--background-modifier-active-hover);
+  border-left-color: var(--interactive-accent);
+}
+.bt-gallery-title {
+  font-weight: var(--font-semibold);
+}
+.bt-gallery-text {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.bt-gallery-preview {
+  min-width: 0;
+  overflow-y: auto;
+}
+.bt-gallery-name {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+.bt-gallery-desc {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+}
+.bt-gallery-preview .bt-source {
+  margin-top: 12px;
+}
+
+.bt-gallery-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 14px;
+}
+.bt-gallery-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-gallery-foot button {
+  flex: none;
+}
+
+/* Narrow: the list sits above the preview. */
+@container bt-gallery (max-width: 560px) {
+  .bt-gallery-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+    height: min(70vh, 560px);
+    gap: 12px;
+  }
+  .bt-gallery-text {
+    -webkit-line-clamp: 2;
+  }
+  .bt-gallery-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+.modal.bt-csv-modal {
+  width: 760px;
+  max-width: 94vw;
+}
+
+.bt-csv {
+  container: bt-csv / inline-size;
+  --bt-warning: #fab219;
+  --bt-critical: #d03b3b;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.bt-csv-empty,
+.bt-csv-status,
+.bt-csv-count {
+  color: var(--text-muted);
+}
+.bt-csv-empty {
+  margin: 16px 0;
+}
+.bt-csv-count {
+  margin: 6px 0;
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-csv .bt-csv-filter {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+.bt-csv-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(50vh, 380px);
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.bt-csv-file {
+  padding: 6px 10px;
+  border-left: 3px solid transparent;
+  border-bottom: 1px solid var(--background-modifier-border);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.bt-csv-file:last-child {
+  border-bottom: none;
+}
+.bt-csv-file:hover {
+  background: var(--background-modifier-hover);
+}
+.bt-csv-file[aria-selected='true'] {
+  background: var(--background-modifier-active-hover);
+  border-left-color: var(--interactive-accent);
+}
+.bt-csv-dir {
+  color: var(--text-muted);
+}
+.bt-csv-name {
+  font-weight: var(--font-semibold);
+}
+
+.bt-csv-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.bt-csv .bt-csv-back {
+  flex: none;
+}
+.bt-csv-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bt-csv-title {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+.bt-csv-lead {
+  margin: 4px 0 10px;
+}
+.bt-csv-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-csv-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.bt-csv-table th,
+.bt-csv-table td {
+  padding: 4px 8px;
+  border: none;
+  border-bottom: 1px solid var(--background-modifier-border);
+  text-align: right;
+  white-space: nowrap;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bt-csv-table th:first-child,
+.bt-csv-table td:first-child {
+  text-align: left;
+}
+.bt-csv-raw th,
+.bt-csv-raw td {
+  text-align: left;
+}
+.bt-csv-table th {
+  vertical-align: bottom;
+  font-weight: var(--font-normal);
+}
+.bt-csv-role {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+.bt-csv-from {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.bt-csv-table .bt-csv-gap td {
+  text-align: center;
+  color: var(--text-faint);
+}
+
+.bt-csv .bt-warning {
+  margin-top: 8px;
+}
+.bt-csv .bt-error-title {
+  margin-bottom: 4px;
+}
+.bt-csv-note {
+  margin: 8px 0 0;
+}
+.bt-csv-note:empty {
+  display: none;
+}
+
+.bt-csv-actions-box {
+  margin-top: 14px;
+}
+.bt-csv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bt-csv-fix {
+  margin-top: 14px;
+}
+.bt-csv-fix summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.bt-csv-form {
+  margin-top: 12px;
+}
+.bt-csv-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px 12px;
+}
+.bt-csv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.bt-csv-field select {
+  width: 100%;
+  min-width: 0;
+}
+.bt-csv-order {
+  margin-top: 10px;
+}
+.bt-csv-order[hidden] {
+  display: none;
+}
+.bt-csv-preview {
+  margin: 14px 0 12px;
+}
+.bt-csv-copy {
+  margin-bottom: 10px;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.bt-csv-signals {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.bt-csv-signal {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.bt-csv-signal:last-child {
+  border-bottom: none;
+}
+.bt-csv-signal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.bt-csv-signal-name {
+  font-weight: var(--font-semibold);
+}
+.bt-csv-signal-stats {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+.bt-csv-signal-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 3px;
+}
+.bt-csv-signal-rule code {
+  flex: 1 1 14em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bt-csv-signal-rule button {
+  flex: none;
+}
+
+@container bt-csv (max-width: 480px) {
+  .bt-csv-actions > button {
+    flex: 1 1 100%;
+  }
+  .bt-csv-table th,
+  .bt-csv-table td {
+    padding: 4px 5px;
+  }
+}
+
+/* Prices and trades: a ticker's price with the periods held, buys and sells marked; a short's in a colour of its own. */
+
+.bt-root {
+  --bt-price-short: var(--bt-benchmark);
+  --bt-price-band: color-mix(in srgb, var(--bt-strategy) 14%, transparent);
+  --bt-price-band-short: color-mix(in srgb, var(--bt-price-short) 14%, transparent);
+}
+.theme-dark .bt-root {
+  --bt-price-band: color-mix(in srgb, var(--bt-strategy) 22%, transparent);
+  --bt-price-band-short: color-mix(in srgb, var(--bt-price-short) 22%, transparent);
+}
+
+.bt-price-body {
+  margin-top: 4px;
+  min-width: 0;
+}
+.bt-price-picker {
+  margin: 8px 0 4px;
+}
+.bt-price-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bt-root .bt-price-pick {
+  height: auto;
+  padding: 2px 10px;
+  box-shadow: none;
+  background: transparent;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+.bt-root .bt-price-pick:hover {
+  color: var(--text-normal);
+  background: var(--background-secondary);
+}
+.bt-root .bt-price-pick[aria-pressed='true'] {
+  color: var(--text-normal);
+  background: var(--background-secondary);
+  border-color: var(--text-normal);
+}
+.bt-root .bt-price-select {
+  max-width: 100%;
+  font-size: var(--font-ui-smaller);
+}
+.bt-price-summary {
+  margin: 8px 0 6px;
+}
+
+.bt-price-legend .bt-key[hidden] {
+  display: none;
+}
+.bt-price-sw {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+}
+.bt-price-sw-line {
+  height: 1.5px;
+  background: var(--text-muted);
+}
+.bt-price-sw-band {
+  height: 10px;
+  background: var(--bt-price-band);
+}
+.bt-price-sw-band-short {
+  height: 10px;
+  background: var(--bt-price-band-short);
+}
+.bt-price-glyph {
+  flex: none;
+  overflow: visible;
+}
+
+.bt-price-band {
+  fill: var(--bt-price-band);
+}
+.bt-price-band-short {
+  fill: var(--bt-price-band-short);
+}
+.bt-price-line {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.bt-price-ring {
+  fill: var(--background-primary);
+  stroke: var(--background-primary);
+  stroke-linejoin: round;
+}
+.bt-price-ring-buy,
+.bt-price-ring-short {
+  stroke-width: 4;
+}
+.bt-price-ring-sell,
+.bt-price-ring-cover {
+  stroke-width: 5.5;
+}
+.bt-price-buy {
+  fill: var(--bt-strategy);
+}
+.bt-price-sell {
+  fill: var(--background-primary);
+  stroke: var(--bt-strategy);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.bt-price-short {
+  fill: var(--bt-price-short);
+}
+.bt-price-cover {
+  fill: var(--background-primary);
+  stroke: var(--bt-price-short);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.bt-price-dot {
+  fill: var(--text-muted);
+}
+
+.bt-root .bt-price-tip {
+  /* A position bought in entries has a longer line than a plain buy: it wraps in a narrow chart instead of running off it. */
+  max-width: calc(100% - 4px);
+  box-sizing: border-box;
+  white-space: normal;
+}
+.bt-root .bt-price-tip.bt-tip-measure {
+  left: 0;
+}
+.bt-price-tip-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-content: space-between;
+  gap: 14px;
+}
+.bt-price-tip-label {
+  color: var(--text-muted);
+}
+.bt-price-tip-value {
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bt-price-tip-sep {
+  margin: 4px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+/* The strategy preview panel: the result of the block being written, in a side pane. */
+
+.view-content.bt-live-view {
+  padding: 0;
+  overflow: hidden;
+}
+.bt-live {
+  --bt-live-pad: 14px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+
+.bt-live-head {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px var(--bt-live-pad);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+}
+.bt-live-head[hidden] {
+  display: none;
+}
+.bt-live-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+.bt-live-strategy {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+.bt-live-status {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.bt-live-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 10px var(--bt-live-pad) 20px;
+}
+
+/* The panel is already a frame, so the result and the problem list lose their own. */
+.bt-live .bt-root {
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+}
+.bt-live-top .bt-root {
+  margin-bottom: 8px;
+}
+.bt-live-top .bt-note {
+  margin: 4px 0 8px;
+}
+/* In a narrow pane a long line of the block wraps instead of scrolling. */
+.bt-live-top .bt-err-ln {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bt-live-top .bt-error-title {
+  margin-bottom: 8px;
+}
+.bt-live-empty {
+  margin-top: 6px;
+}
+
+/* A result that is not the current text: dimmed, and not to be pressed. */
+.bt-live-dim {
+  opacity: 0.45;
+}
+
+/* Where a new result is drawn before it replaces the old one. It has the width of the panel body so charts draw at their final size. */
+.bt-live-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  box-sizing: border-box;
+  padding: 0 var(--bt-live-pad);
+}

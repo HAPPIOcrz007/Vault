@@ -1,0 +1,42 @@
+.pdf-embed-container,
+.pdf-container {
+  /* Invert the colors */
+  filter: invert(1);
+  /* Improve text clarity */
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Fix images within PDFs to prevent double inversion */
+.pdf-embed-container img,
+.pdf-container img {
+  filter: invert(1);
+}
+
+/* Adjust background for better contrast */
+.pdf-embed-container,
+.pdf-container {
+  background-color: #ffffff !important;
+}
+
+/* Ensure proper rendering in various view modes */
+.markdown-preview-view .pdf-embed-container,
+.markdown-source-view .pdf-embed-container {
+  filter: invert(1);
+}
+
+/* Handle PDF annotations */
+.pdf-annotation {
+  filter: invert(1);
+}
+
+/* Improve readability of PDF controls */
+.pdf-toolbar button,
+.pdf-toolbar input {
+  filter: invert(1);
+}
+
+/* Fix for navigation elements */
+.pdf-toolbar-nav {
+  filter: invert(1);
+}
+

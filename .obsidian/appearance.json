@@ -1,0 +1,20 @@
+{
+  "cssTheme": "Prismatica",
+  "theme": "obsidian",
+  "baseFontSize": 14,
+  "accentColor": "",
+  "baseFontSizeAction": true,
+  "enabledCssSnippets": [
+    "codebloack_label",
+    "image_zoom2",
+    "adaptive_images",
+    "css",
+    "color_latex",
+    "Tick color and rule",
+    "cover_size_dataview"
+  ],
+  "showRibbon": true,
+  "interfaceFontFamily": "",
+  "textFontFamily": "",
+  "monospaceFontFamily": ""
+}

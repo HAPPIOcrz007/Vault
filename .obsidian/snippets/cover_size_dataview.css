@@ -1,0 +1,10 @@
+/* Cap embedded images at 100px wide inside tables */
+.markdown-rendered table img,
+.markdown-preview-view table img {
+  max-width: 100px;
+  max-height: 100px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+}

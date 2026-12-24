@@ -1,0 +1,19 @@
+{
+  "insert-template": [
+    {
+      "modifiers": [
+        "Mod"
+      ],
+      "key": "Insert"
+    }
+  ],
+  "journalit:add-trade": [
+    {
+      "modifiers": [
+        "Mod",
+        "Alt"
+      ],
+      "key": "A"
+    }
+  ]
+}

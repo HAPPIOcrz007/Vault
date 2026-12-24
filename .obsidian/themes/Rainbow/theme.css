@@ -1,0 +1,629 @@
+/*
+ * Rainbow for Obsidian
+ * Minimal chrome (almost no borders), colorful bold text.
+ * Same palette as the Rainbow GTK theme and the Rainbow Neovim colorscheme:
+ *   headings walk the rainbow, bold is gold, italic is aqua, code is bold, lists are rainbow-coloured,
+ *   and a thin rainbow line flows slowly left to right under the tab bar.
+ * Dark/light follow Obsidian's base colour scheme (Settings > Appearance > "Adapt to system").
+ */
+
+/* @settings
+
+name: Rainbow
+id: rainbow-theme
+settings:
+    -
+        id: rb-line-heading
+        title: Rainbow line (under the tab bar)
+        type: heading
+        level: 1
+        collapsed: false
+    -
+        id: rb-no-line
+        title: Hide the rainbow line
+        type: class-toggle
+    -
+        id: rb-no-flow
+        title: Freeze the rainbow line (no animation)
+        type: class-toggle
+    -
+        id: rb-flow-duration
+        title: Seconds per loop
+        description: Higher is slower. Default 20.
+        type: variable-number
+        default: 20
+        min: 4
+        max: 120
+        step: 1
+        format: s
+    -
+        id: rb-text-heading
+        title: Text
+        type: heading
+        level: 1
+        collapsed: false
+    -
+        id: rb-no-bold
+        title: Normal weight for code and links (turn off the bold look)
+        type: class-toggle
+    -
+        id: rb-bolder
+        title: Bolder body text
+        type: class-toggle
+*/
+
+/* ================================================================== palette */
+body {
+  --rb-red: #DD2867;
+  --rb-orange: #F28C28;
+  --rb-gold: #F0BF46;
+  --rb-green: #1EB540;
+  --rb-mint: #17C6A3;
+  --rb-aqua: #76C6C7;
+  --rb-blue: #1290C3;
+  --rb-violet: #AE81FF;
+  --rb-pink: #CC81BA;
+
+  --rb-rainbow: linear-gradient(90deg, #DD2867, #F28C28, #F0BF46, #1EB540, #17C6A3, #76C6C7, #1290C3, #AE81FF, #CC81BA);
+  /* the rainbow twice, ending on the first colour: shifting it by one rainbow loops seamlessly */
+  --rb-rainbow-loop: linear-gradient(90deg,
+    #DD2867, #F28C28, #F0BF46, #1EB540, #17C6A3, #76C6C7, #1290C3, #AE81FF, #CC81BA,
+    #DD2867, #F28C28, #F0BF46, #1EB540, #17C6A3, #76C6C7, #1290C3, #AE81FF, #CC81BA, #DD2867);
+
+  --rb-flow-duration: 20s;
+
+  /* Obsidian's own colour slots (also drive callouts, canvas, graph) */
+  --color-red: #DD2867;     --color-red-rgb: 221, 40, 103;
+  --color-orange: #F28C28;  --color-orange-rgb: 242, 140, 40;
+  --color-yellow: #F0BF46;  --color-yellow-rgb: 240, 191, 70;
+  --color-green: #1EB540;   --color-green-rgb: 30, 181, 64;
+  --color-cyan: #76C6C7;    --color-cyan-rgb: 118, 198, 199;
+  --color-blue: #1290C3;    --color-blue-rgb: 18, 144, 195;
+  --color-purple: #AE81FF;  --color-purple-rgb: 174, 129, 255;
+  --color-pink: #CC81BA;    --color-pink-rgb: 204, 129, 186;
+}
+
+/* -------------------------------------------------------------------- dark */
+.theme-dark {
+  color-scheme: dark;
+
+  --rb-lime: #A7EC21;      /* function calls   */
+  --rb-sky: #66E1F8;       /* properties       */
+  --rb-param: #79ABFF;     /* parameters       */
+  --rb-salmon: #FF9393;    /* annotations      */
+  --rb-number: #6897BB;
+  --rb-link: #287BDE;
+  --rb-bold: #F0BF46;
+  --rb-italic: #76C6C7;
+  --rb-accent: #76C6C7;
+  --rb-accent-hover: #8DD3D4;
+  --rb-focus: #FFFFFF;
+  --rb-title-gold: linear-gradient(100deg, #FFF1C2 0%, #F0BF46 30%, #B8860B 55%, #F7D774 78%, #D9A21B 100%);
+
+  /* heading rainbow */
+  --rb-h1: #DD2867; --rb-h2: #F28C28; --rb-h3: #F0BF46;
+  --rb-h4: #1EB540; --rb-h5: #17C6A3; --rb-h6: #1290C3;
+
+  --color-base-00: #1A1A1A;
+  --color-base-05: #1C1C1C;
+  --color-base-10: #202020;
+  --color-base-20: #262626;
+  --color-base-25: #2A2A2A;
+  --color-base-30: #31312A;
+  --color-base-35: #3A3A3A;
+  --color-base-40: #484848;
+  --color-base-50: #5C5C5C;
+  --color-base-60: #9A9A9A;
+  --color-base-70: #C4C4BD;
+  --color-base-100: #F9FAF4;
+
+  --background-primary: #202020;
+  --background-primary-alt: #262626;
+  --background-secondary: #1C1C1C;
+  --background-secondary-alt: #1A1A1A;
+  --background-modifier-hover: rgba(249, 250, 244, 0.06);
+  --background-modifier-active-hover: rgba(118, 198, 199, 0.14);
+  --background-modifier-border: #2B2B2B;
+  --background-modifier-border-hover: #3A3A3A;
+  --background-modifier-border-focus: #FFFFFF;
+  --background-modifier-error: #DD2867;
+  --background-modifier-error-rgb: 221, 40, 103;
+  --background-modifier-error-hover: #E8467F;
+  --background-modifier-success: #1EB540;
+  --background-modifier-success-rgb: 30, 181, 64;
+  --background-modifier-message: rgba(10, 10, 10, 0.9);
+  --background-modifier-form-field: #1A1A1A;
+  --background-modifier-cover: rgba(10, 10, 10, 0.6);
+
+  --text-normal: #F9FAF4;
+  --text-muted: #A9AAA3;
+  --text-faint: #626262;
+  --text-on-accent: #202020;
+  --text-on-accent-inverted: #202020;
+  --text-error: #FF5C8A;
+  --text-warning: #F0BF46;
+  --text-success: #1EB540;
+  --text-accent: #76C6C7;
+  --text-accent-hover: #8DD3D4;
+  --text-selection: rgba(118, 198, 199, 0.30);
+  --text-highlight-bg: rgba(240, 191, 70, 0.32);
+  --text-highlight-bg-active: rgba(240, 191, 70, 0.55);
+
+  --color-accent: #76C6C7;
+  --color-accent-1: #8DD3D4;
+  --color-accent-2: #76C6C7;
+  --interactive-normal: #2A2A2A;
+  --interactive-hover: #31312A;
+  --interactive-accent: #76C6C7;
+  --interactive-accent-hover: #8DD3D4;
+
+  --caret-color: #F0BF46;
+  --shadow-s: 0 1px 6px rgba(0, 0, 0, 0.45);
+  --shadow-l: 0 8px 40px rgba(0, 0, 0, 0.6);
+
+  /* code (mirrors the Neovim scheme) */
+  --code-background: #1A1A1A;
+  --code-normal: #17C6A3;
+  --code-comment: #626262;
+  --code-function: #A7EC21;
+  --code-important: #F28C28;
+  --code-keyword: #DD2867;
+  --code-operator: #F9FAF4;
+  --code-property: #66E1F8;
+  --code-punctuation: #9A9A9A;
+  --code-string: #17C6A3;
+  --code-tag: #DD2867;
+  --code-value: #AE81FF;
+
+  --scrollbar-thumb-bg: rgba(249, 250, 244, 0.07);
+  --scrollbar-active-thumb-bg: rgba(118, 198, 199, 0.55);
+}
+
+/* ------------------------------------------------------------------- light */
+.theme-light {
+  color-scheme: light;
+
+  --rb-lime: #5C8A0F;
+  --rb-sky: #0E86A0;
+  --rb-param: #2F63C7;
+  --rb-salmon: #D14A4A;
+  --rb-number: #3E6A8F;
+  --rb-link: #1D5FB8;
+  --rb-bold: #8A6A00;
+  --rb-italic: #237C7E;
+  --rb-accent: #237C7E;
+  --rb-accent-hover: #1B6668;
+  --rb-focus: #237C7E;
+  --rb-title-gold: linear-gradient(100deg, #F4D675 0%, #CFA02A 30%, #8A6A00 55%, #D9AA32 78%, #9C7408 100%);
+
+  --rb-h1: #C41F59; --rb-h2: #C8650A; --rb-h3: #A87800;
+  --rb-h4: #158A30; --rb-h5: #0E8F76; --rb-h6: #0F6F9C;
+
+  --color-red: #C41F59;     --color-red-rgb: 196, 31, 89;
+  --color-orange: #C8650A;  --color-orange-rgb: 200, 101, 10;
+  --color-yellow: #A87800;  --color-yellow-rgb: 168, 120, 0;
+  --color-green: #158A30;   --color-green-rgb: 21, 138, 48;
+  --color-cyan: #237C7E;    --color-cyan-rgb: 35, 124, 126;
+  --color-blue: #0F6F9C;    --color-blue-rgb: 15, 111, 156;
+  --color-purple: #7B4FD6;  --color-purple-rgb: 123, 79, 214;
+  --color-pink: #A8509A;    --color-pink-rgb: 168, 80, 154;
+
+  --color-base-00: #FFFFFF;
+  --color-base-05: #FAFAF7;
+  --color-base-10: #F6F6F1;
+  --color-base-20: #ECECE5;
+  --color-base-25: #E4E4DC;
+  --color-base-30: #D8D8CF;
+  --color-base-35: #C9C9BF;
+  --color-base-40: #A8A8A0;
+  --color-base-50: #8A8A82;
+  --color-base-60: #5E5E58;
+  --color-base-70: #3A3A36;
+  --color-base-100: #202020;
+
+  --background-primary: #FFFFFF;
+  --background-primary-alt: #F6F6F1;
+  --background-secondary: #EEEEE8;
+  --background-secondary-alt: #ECECE5;
+  --background-modifier-hover: rgba(32, 32, 32, 0.05);
+  --background-modifier-active-hover: rgba(35, 124, 126, 0.12);
+  --background-modifier-border: #E4E4DC;
+  --background-modifier-border-hover: #D8D8CF;
+  --background-modifier-border-focus: #237C7E;
+  --background-modifier-error: #DD2867;
+  --background-modifier-error-rgb: 221, 40, 103;
+  --background-modifier-error-hover: #C41F59;
+  --background-modifier-success: #1EB540;
+  --background-modifier-success-rgb: 30, 181, 64;
+  --background-modifier-message: rgba(32, 32, 32, 0.92);
+  --background-modifier-form-field: #F6F6F1;
+  --background-modifier-cover: rgba(246, 246, 241, 0.7);
+
+  --text-normal: #202020;
+  --text-muted: #5E5E58;
+  --text-faint: #9A9A92;
+  --text-on-accent: #202020;
+  --text-on-accent-inverted: #FFFFFF;
+  --text-error: #C41F59;
+  --text-warning: #8A6A00;
+  --text-success: #158A30;
+  --text-accent: #237C7E;
+  --text-accent-hover: #1B6668;
+  --text-selection: rgba(35, 124, 126, 0.22);
+  --text-highlight-bg: rgba(240, 191, 70, 0.50);
+  --text-highlight-bg-active: rgba(240, 191, 70, 0.75);
+
+  --color-accent: #237C7E;
+  --color-accent-1: #1B6668;
+  --color-accent-2: #237C7E;
+  --interactive-normal: #ECECE5;
+  --interactive-hover: #E4E4DC;
+  --interactive-accent: #76C6C7;
+  --interactive-accent-hover: #8DD3D4;
+
+  --caret-color: #8A6A00;
+  --shadow-s: 0 1px 6px rgba(32, 32, 32, 0.12);
+  --shadow-l: 0 8px 40px rgba(32, 32, 32, 0.18);
+
+  --code-background: #F0F0E8;
+  --code-normal: #0E8F76;
+  --code-comment: #9A9A92;
+  --code-function: #5C8A0F;
+  --code-important: #C8650A;
+  --code-keyword: #C41F59;
+  --code-operator: #202020;
+  --code-property: #0E86A0;
+  --code-punctuation: #5E5E58;
+  --code-string: #0E8F76;
+  --code-tag: #C41F59;
+  --code-value: #7B4FD6;
+
+  --scrollbar-thumb-bg: rgba(32, 32, 32, 0.08);
+  --scrollbar-active-thumb-bg: rgba(35, 124, 126, 0.55);
+}
+
+/* ============================================================ minimal chrome */
+body {
+  --divider-width: 1px;
+  --divider-color: var(--background-modifier-border);
+  --divider-color-hover: var(--rb-aqua);
+
+  --titlebar-background: var(--background-secondary);
+  --titlebar-background-focused: var(--background-secondary);
+  --titlebar-text-color: var(--text-faint);
+  --titlebar-text-color-focused: var(--text-muted);
+  --tab-container-background: var(--background-secondary);
+  --ribbon-background: var(--background-secondary);
+  --ribbon-background-collapsed: var(--background-primary);
+  --status-bar-background: transparent;
+  --status-bar-border-width: 0;
+  --status-bar-text-color: var(--text-faint);
+
+  --tab-outline-width: 0px;
+  --tab-background-active: var(--background-primary);
+  --tab-text-color: var(--text-faint);
+  --tab-text-color-focused: var(--text-muted);
+  --tab-text-color-active: var(--rb-bold);
+  --tab-text-color-focused-active: var(--rb-bold);
+  --tab-text-color-focused-active-current: var(--rb-bold);
+  --tab-font-weight: 600;
+
+  --nav-item-color: var(--text-muted);
+  --nav-item-color-hover: var(--text-normal);
+  --nav-item-color-active: var(--rb-bold);
+  --nav-item-color-selected: var(--rb-bold);
+  --nav-item-background-hover: var(--background-modifier-hover);
+  --nav-item-background-active: transparent;
+  --nav-item-background-selected: transparent;
+  --nav-item-weight: 500;
+  --nav-item-weight-active: 800;
+  --nav-indentation-guide-color: var(--background-modifier-border);
+  --nav-collapse-icon-color: var(--text-faint);
+  --nav-collapse-icon-color-collapsed: var(--rb-aqua);
+
+  --input-radius: 6px;
+  --input-shadow: none;
+  --input-shadow-hover: none;
+  --modal-border-width: 0px;
+  --prompt-border-width: 0px;
+  --popover-border-width: 0px;
+  --menu-border-width: 0px;
+  --menu-background: var(--background-secondary);
+  --callout-radius: 6px;
+  --embed-border-left: 2px solid var(--rb-aqua);
+  --embed-border-right: none;
+  --embed-border-top: none;
+  --embed-border-bottom: none;
+  --embed-padding: 0 0 0 var(--size-4-4);
+  --embed-background: transparent;
+
+  --indentation-guide-color: var(--background-modifier-border);
+  --indentation-guide-color-active: var(--rb-aqua);
+
+  --metadata-label-text-color: var(--text-faint);
+  --metadata-input-text-color: var(--text-normal);
+  --metadata-border-width: 0px;
+  --metadata-divider-width: 0px;
+  --metadata-sectioning-border-width: 0px;
+  --metadata-label-font-weight: 700;
+
+  --file-line-width: 780px;
+  --line-height-normal: 1.65;
+  --font-monospace-theme: "JetBrains Mono", "Fira Code", "Cascadia Code", "Source Code Pro", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+.view-header,
+.workspace-tab-header-container,
+.workspace-ribbon,
+.status-bar,
+.workspace-tabs .workspace-leaf-content,
+.nav-header,
+.mod-left-split .workspace-tab-header-container,
+.mod-right-split .workspace-tab-header-container {
+  border-bottom: 0;
+  border-top: 0;
+  box-shadow: none;
+}
+.workspace-ribbon.mod-left,
+.workspace-ribbon.mod-right { border: 0; }
+.workspace-split.mod-left-split,
+.workspace-split.mod-right-split { border: 0; }
+
+.workspace-tab-header { border: 0; }
+.workspace-tab-header.is-active { box-shadow: none; }
+.workspace-tab-header:not(.is-active):hover { background: var(--background-modifier-hover); }
+.workspace-tab-header.is-active .workspace-tab-header-inner-icon,
+.workspace-tab-header.is-active .workspace-tab-header-inner-title { color: var(--rb-bold); font-weight: 800; }
+.workspace-tab-header.is-active .workspace-tab-header-inner-icon { color: var(--rb-bold); }
+.workspace-ribbon .clickable-icon:hover { color: var(--rb-aqua); }
+
+button:not(.clickable-icon),
+.setting-item button { box-shadow: none; border: 0; }
+
+/* ======================================= rainbow line under the tab bar (flows left to right) */
+.mod-root .workspace-tab-header-container { position: relative; }
+body:not(.rb-no-line) .mod-root .workspace-tab-header-container::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2px;
+  pointer-events: none;
+  background-image: var(--rb-rainbow-loop);
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  background-position: 100% 0;
+  animation: rb-flow var(--rb-flow-duration, 20s) linear infinite;
+}
+body.rb-no-flow .mod-root .workspace-tab-header-container::after { animation: none; }
+@keyframes rb-flow {
+  from { background-position: 100% 0; }
+  to   { background-position: 0% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body .mod-root .workspace-tab-header-container::after { animation: none; }
+}
+
+/* ============================================================ headings (rainbow) */
+body {
+  --h1-color: var(--rb-h1); --h2-color: var(--rb-h2); --h3-color: var(--rb-h3);
+  --h4-color: var(--rb-h4); --h5-color: var(--rb-h5); --h6-color: var(--rb-h6);
+  --h1-weight: 800; --h2-weight: 800; --h3-weight: 700;
+  --h4-weight: 700; --h5-weight: 700; --h6-weight: 700;
+  --h1-size: 2em; --h2-size: 1.6em; --h3-size: 1.35em;
+  --h4-size: 1.15em; --h5-size: 1.05em; --h6-size: 1em;
+  --h1-line-height: 1.2; --h2-line-height: 1.25; --h3-line-height: 1.3;
+  --h4-line-height: 1.35; --h5-line-height: 1.4; --h6-line-height: 1.4;
+  --h1-style: normal; --h2-style: normal; --h3-style: normal;
+  --h4-style: normal; --h5-style: normal; --h6-style: normal;
+
+  --bold-weight: 800;
+  --bold-color: var(--rb-bold);
+  --italic-color: var(--rb-italic);
+  --link-color: var(--rb-aqua);
+  --link-color-hover: var(--rb-gold);
+  --link-decoration: none;
+  --link-decoration-hover: underline;
+  --link-weight: 600;
+  --link-external-color: var(--rb-link);
+  --link-external-color-hover: var(--rb-gold);
+  --link-external-decoration: none;
+  --link-external-decoration-hover: underline;
+  --link-unresolved-color: var(--rb-salmon);
+  --link-unresolved-opacity: 0.8;
+  --link-unresolved-decoration-style: dotted;
+  --link-unresolved-decoration-color: var(--rb-salmon);
+}
+.theme-light { --link-color: #237C7E; --link-color-hover: #8A6A00; --link-external-color-hover: #8A6A00; }
+
+/* markdown heading markers (#, ##) stay quiet */
+.cm-formatting-header, .cm-formatting-strong, .cm-formatting-em,
+.cm-formatting-quote, .cm-formatting-code, .cm-formatting-link,
+.cm-formatting-list { color: var(--text-faint) !important; opacity: 0.8; }
+.cm-formatting-list-ul, .cm-formatting-list-ol { opacity: 1; }
+
+/* inline title: shiny gold like the wallpaper kanji */
+.inline-title {
+  font-weight: 800;
+  background: var(--rb-title-gold);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  caret-color: var(--caret-color);
+}
+.view-header-title { font-weight: 700; }
+
+/* bold / italic / highlight / strike */
+.markdown-rendered strong, .cm-strong { color: var(--rb-bold); font-weight: 800; }
+.markdown-rendered em, .cm-em { color: var(--rb-italic); }
+.markdown-rendered strong em, .markdown-rendered em strong,
+.cm-strong.cm-em { color: var(--rb-pink); }
+mark, .cm-highlight { color: var(--text-normal); border-radius: 3px; padding: 0 0.15em; }
+.markdown-rendered del, .cm-strikethrough { color: var(--text-faint); }
+
+/* ================================================================== lists */
+.markdown-rendered ul, .markdown-rendered ol { --list-marker-color: var(--rb-red); }
+.markdown-rendered :is(ul, ol) :is(ul, ol) { --list-marker-color: var(--rb-orange); }
+.markdown-rendered :is(ul, ol) :is(ul, ol) :is(ul, ol) { --list-marker-color: var(--rb-gold); }
+.markdown-rendered :is(ul, ol) :is(ul, ol) :is(ul, ol) :is(ul, ol) { --list-marker-color: var(--rb-green); }
+.markdown-rendered :is(ul, ol) :is(ul, ol) :is(ul, ol) :is(ul, ol) :is(ul, ol) { --list-marker-color: var(--rb-aqua); }
+.markdown-rendered :is(ul, ol) :is(ul, ol) :is(ul, ol) :is(ul, ol) :is(ul, ol) :is(ul, ol) { --list-marker-color: var(--rb-blue); }
+.markdown-rendered li::marker { color: var(--list-marker-color); font-weight: 800; }
+
+.HyperMD-list-line-1 { --list-marker-color: var(--rb-red); }
+.HyperMD-list-line-2 { --list-marker-color: var(--rb-orange); }
+.HyperMD-list-line-3 { --list-marker-color: var(--rb-gold); }
+.HyperMD-list-line-4 { --list-marker-color: var(--rb-green); }
+.HyperMD-list-line-5 { --list-marker-color: var(--rb-aqua); }
+.HyperMD-list-line-6 { --list-marker-color: var(--rb-blue); }
+.HyperMD-list-line .cm-formatting-list { color: var(--list-marker-color) !important; font-weight: 800; opacity: 1; }
+.HyperMD-list-line .list-bullet::after { background-color: var(--list-marker-color); }
+
+/* tasks */
+body {
+  --checkbox-color: var(--rb-green);
+  --checkbox-color-hover: var(--rb-gold);
+  --checkbox-border-color: var(--text-faint);
+  --checkbox-border-color-hover: var(--rb-aqua);
+  --checkbox-marker-color: #202020;
+  --checkbox-radius: 5px;
+  --checklist-done-decoration: line-through;
+  --checklist-done-color: var(--text-faint);
+}
+
+/* ============================================================ quotes, callouts */
+body {
+  --blockquote-border-thickness: 2px;
+  --blockquote-border-color: var(--rb-aqua);
+  --blockquote-color: var(--text-muted);
+  --blockquote-style: italic;
+  --blockquote-background-color: transparent;
+  --callout-border-width: 0px;
+  --callout-border-opacity: 0;
+  --callout-padding: var(--size-4-3) var(--size-4-3) var(--size-4-3) var(--size-4-6);
+  --callout-title-padding: 0;
+  --callout-title-weight: 800;
+  --callout-title-size: 1em;
+  --callout-content-padding: 0;
+}
+.callout { background-color: rgba(var(--callout-color), 0.09); mix-blend-mode: normal; }
+.callout-title-inner { font-weight: 800; }
+.callout-icon .svg-icon { stroke-width: 2.5px; }
+
+/* ================================================================== tags */
+body {
+  --tag-color: var(--rb-violet);
+  --tag-color-hover: var(--rb-violet);
+  --tag-background: rgba(174, 129, 255, 0.13);
+  --tag-background-hover: rgba(174, 129, 255, 0.24);
+  --tag-border-color: transparent;
+  --tag-border-color-hover: transparent;
+  --tag-border-width: 0px;
+  --tag-padding-x: 0.6em;
+  --tag-padding-y: 0.1em;
+  --tag-radius: 1em;
+  --tag-size: 0.85em;
+  --tag-weight: 700;
+}
+.theme-light { --tag-color: #7B4FD6; --tag-color-hover: #7B4FD6; }
+
+/* ================================================================ code (bold, like Neovim) */
+.markdown-rendered pre, .markdown-source-view.mod-cm6 .cm-embed-block.cm-lang-code,
+.HyperMD-codeblock-bg { border: 0; }
+.markdown-rendered code, .cm-inline-code {
+  border-radius: 4px;
+  background-color: rgba(23, 198, 163, 0.11);
+}
+.theme-light .markdown-rendered code, .theme-light .cm-inline-code { background-color: rgba(14, 143, 118, 0.10); }
+.markdown-rendered pre code { background: transparent; }
+
+body:not(.rb-no-bold) :is(.markdown-rendered code, .cm-inline-code, .HyperMD-codeblock, .markdown-rendered pre code) {
+  font-weight: 700;
+}
+body:not(.rb-no-bold) :is(.token.comment, .token.prolog, .token.doctype, .token.cdata, .cm-comment, .HyperMD-codeblock .cm-comment) {
+  font-weight: 400;
+  font-style: normal;
+}
+.token.comment, .cm-comment { color: var(--code-comment); }
+.token.number, .token.boolean, .token.constant, .token.symbol { color: var(--rb-number); }
+.token.function, .token.class-name { color: var(--code-function); }
+.token.keyword, .token.atrule, .token.selector { color: var(--code-keyword); }
+.token.builtin, .token.char, .token.regex, .token.entity, .token.url { color: var(--code-value); }
+.token.property, .token.attr-name { color: var(--code-property); }
+.token.operator, .token.punctuation { color: var(--code-punctuation); }
+
+/* ================================================================== tables / rules */
+body {
+  --table-border-width: 0px;
+  --table-header-border-width: 0px;
+  --table-column-border-width: 0px;
+  --table-row-border-width: 1px;
+  --table-border-color: var(--background-modifier-border);
+  --table-header-weight: 800;
+  --table-header-color: var(--rb-gold);
+  --table-header-size: 0.95em;
+  --table-text-size: 0.95em;
+  --table-row-alt-background: transparent;
+  --table-cell-padding: 0.45em 0.8em;
+}
+.theme-light { --table-header-color: #8A6A00; }
+.markdown-rendered th { border-bottom: 2px solid var(--rb-gold); }
+
+hr, .markdown-rendered hr, .cm-s-obsidian .cm-hr hr {
+  border: 0;
+  height: 2px;
+  background: var(--rb-rainbow);
+  opacity: 0.85;
+}
+
+/* ============================================================ UI controls (from the GTK theme) */
+button.mod-cta {
+  background: linear-gradient(90deg, #76C6C7, #F0BF46);
+  color: #202020;
+  font-weight: 800;
+}
+button.mod-cta:hover { background: linear-gradient(90deg, #8DD3D4, #F5CC66); color: #202020; }
+button.mod-cta:active { background: linear-gradient(90deg, #5FB5B6, #E0AE30); }
+button.mod-warning { background: #DD2867; color: #FFFFFF; font-weight: 800; }
+button.mod-warning:hover { background: #E8467F; color: #FFFFFF; }
+
+.checkbox-container.is-enabled { background: linear-gradient(90deg, #1290C3, #76C6C7); }
+
+progress { height: 6px; border-radius: 3px; background: var(--background-modifier-border); }
+progress::-webkit-progress-bar { background: var(--background-modifier-border); border-radius: 3px; }
+progress::-webkit-progress-value { background: var(--rb-rainbow); border-radius: 3px; }
+
+::-webkit-scrollbar-thumb:active { background-color: var(--rb-gold); }
+
+.suggestion-highlight, .search-result-file-matched-text {
+  color: var(--rb-bold);
+  font-weight: 800;
+  background-color: transparent;
+}
+.search-result-file-matched-text { background-color: var(--text-highlight-bg); color: var(--text-normal); }
+.suggestion-item.is-selected { background-color: var(--background-modifier-active-hover); }
+.is-flashing { background-color: var(--text-highlight-bg); }
+
+/* sidebar: folders are aqua, the open note is gold */
+.nav-folder-title { color: var(--rb-aqua); font-weight: 700; }
+.nav-folder-title:hover { color: var(--rb-gold); }
+.nav-file-title.is-active { color: var(--rb-bold); font-weight: 800; }
+.theme-light .nav-folder-title { color: #237C7E; }
+
+/* ============================================================ graph view */
+.graph-view.color-fill { color: var(--rb-aqua); }
+.graph-view.color-circle { color: var(--rb-gold); }
+.graph-view.color-line { color: var(--background-modifier-border-hover); }
+.graph-view.color-text { color: var(--text-muted); }
+.graph-view.color-fill-highlight { color: var(--rb-gold); }
+.graph-view.color-fill-focused { color: var(--rb-red); }
+.graph-view.color-fill-tag { color: var(--rb-violet); }
+.graph-view.color-fill-attachment { color: var(--rb-green); }
+.graph-view.color-fill-unresolved { color: var(--text-faint); }
+
+/* ============================================================ options */
+.markdown-source-view.mod-cm6 .cm-content,
+.markdown-preview-view { line-height: var(--line-height-normal); }
+body.rb-bolder .markdown-preview-view,
+body.rb-bolder .markdown-source-view.mod-cm6 .cm-content { font-weight: 500; }
+body.rb-no-bold { --link-weight: 400; --bold-weight: 700; }

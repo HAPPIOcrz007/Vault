@@ -1,0 +1,11 @@
+/* Make completed task checkboxes green instead of striking text */
+.markdown-preview-view .task-list-item.is-checked input[type=checkbox] {
+  accent-color: green; /* turns the tick green */
+}
+
+/* Prevent strikethrough on completed tasks */
+.markdown-preview-view .task-list-item.is-checked {
+  text-decoration: none;
+  opacity: 1; /* keep text normal */
+}
+

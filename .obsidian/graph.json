@@ -1,0 +1,30 @@
+{
+  "collapse-filter": false,
+  "search": "",
+  "showTags": true,
+  "showAttachments": true,
+  "hideUnresolved": true,
+  "showOrphans": false,
+  "collapse-color-groups": false,
+  "colorGroups": [
+    {
+      "query": "tag:#bash  ",
+      "color": {
+        "a": 1,
+        "rgb": 16755717
+      }
+    }
+  ],
+  "collapse-display": false,
+  "showArrow": true,
+  "textFadeMultiplier": 1.5,
+  "nodeSizeMultiplier": 1.01875,
+  "lineSizeMultiplier": 0.975,
+  "collapse-forces": false,
+  "centerStrength": 0.489583333333333,
+  "repelStrength": 12.1875,
+  "linkStrength": 1,
+  "linkDistance": 145,
+  "scale": 0.05563718896173695,
+  "close": true
+}

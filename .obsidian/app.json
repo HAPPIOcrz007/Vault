@@ -1,0 +1,30 @@
+{
+  "showLineNumber": true,
+  "readableLineLength": false,
+  "alwaysUpdateLinks": true,
+  "strictLineBreaks": true,
+  "showUnsupportedFiles": true,
+  "uriCallbacks": true,
+  "pdfExportSettings": {
+    "includeName": true,
+    "pageSize": "A4",
+    "landscape": true,
+    "margin": "2",
+    "downscalePercent": 100
+  },
+  "attachmentFolderPath": "./assets",
+  "defaultViewMode": "preview",
+  "trashOption": "local",
+  "spellcheck": true,
+  "promptDelete": false,
+  "newFileLocation": "root",
+  "newFileFolderPath": "attch/Cluttered__Knowledge_base",
+  "userIgnoreFilters": [
+    "#recycle/",
+    "@eaDir/"
+  ],
+  "rightToLeft": false,
+  "vimMode": false,
+  "autoConvertHtml": false,
+  "openBehavior": "daily"
+}
