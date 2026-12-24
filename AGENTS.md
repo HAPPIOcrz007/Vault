@@ -132,3 +132,33 @@ Short and direct. No filler praise. One question at a time. Tell me kindly and p
 
 
 Never run git, rm or mv in the vault. Show the diff or new text before editing any existing note.
+
+## Charts
+| I type | You do |
+|---|---|
+| `chart <note>` | Draw the ideas in that note; append under `## Added by AI` |
+| `chart <note>, <note>` | Combine them in a new note in `Self_learn/maps/` |
+| `map <area>` | Update `Self_learn/maps/<area>.md` from the notes' `requires` links |
+
+Chart rules:
+- Read the notes first. Use only what they say; anything you add gets a dashed arrow.
+- Label every arrow. At most 15 boxes.
+- Use `flowchart LR` with quoted labels, or `sequenceDiagram` for steps over time.
+- Show me the chart before writing it to a file.
+- List the source notes as [[links]] below the chart.
+
+
+## Canvas
+`canvas <notes>`: create a NEW file in `Daily Notes/Canvas/` named `<topic> - ai.canvas`.
+- Never edit or overwrite an existing canvas.
+- At most 10 cards. Each card is a link to an existing note.
+- Grid layout: cards 320 x 200, columns 420 apart, rows 300 apart.
+- Every edge has a label.
+- Check it with `python3 -m json.tool "<file>"` before saying it is done.
+
+Format:
+{"nodes":[
+ {"id":"a","type":"file","file":"Self_learn/concepts/epoll.md","x":0,"y":0,"width":320,"height":200},
+ {"id":"b","type":"file","file":"Self_learn/concepts/file descriptor.md","x":420,"y":0,"width":320,"height":200}],
+ "edges":[
+ {"id":"e1","fromNode":"a","fromSide":"right","toNode":"b","toSide":"left","label":"watches"}]}
