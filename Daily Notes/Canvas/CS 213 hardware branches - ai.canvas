@@ -1,0 +1,15 @@
+{
+	"nodes":[
+		{"id":"n1","type":"file","file":"Self_learn/concepts/CS 213.md","x":0,"y":0,"width":320,"height":200},
+		{"id":"n2","type":"file","file":"Self_learn/concepts/ECE 340.md","x":420,"y":0,"width":320,"height":200},
+		{"id":"n3","type":"file","file":"Self_learn/concepts/ECE 447.md","x":420,"y":300,"width":320,"height":200},
+		{"id":"n4","type":"file","file":"Self_learn/concepts/ECE 349.md","x":420,"y":600,"width":320,"height":200},
+		{"id":"n5","type":"file","file":"Self_learn/concepts/ECE 348.md","x":420,"y":900,"width":320,"height":200}
+	],
+	"edges":[
+		{"id":"e1","fromNode":"n1","fromSide":"right","toNode":"n2","toSide":"left","label":"feeds into"},
+		{"id":"e2","fromNode":"n1","fromSide":"right","toNode":"n3","toSide":"left","label":"feeds into"},
+		{"id":"e3","fromNode":"n1","fromSide":"right","toNode":"n4","toSide":"left","label":"feeds into"},
+		{"id":"e4","fromNode":"n1","fromSide":"right","toNode":"n5","toSide":"left","label":"feeds into"}
+	]
+}

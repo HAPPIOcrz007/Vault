@@ -162,3 +162,14 @@ Format:
  {"id":"b","type":"file","file":"Self_learn/concepts/file descriptor.md","x":420,"y":0,"width":320,"height":200}],
  "edges":[
  {"id":"e1","fromNode":"a","fromSide":"right","toNode":"b","toSide":"left","label":"watches"}]}
+
+
+## Math (LaTeX for Obsidian/MathJax)
+- Inline: $...$ with no space just inside the dollar signs.
+- Display: $$ on its own lines.
+- Mark the key result with \boxed{}; label a term with \underbrace{term}_{\text{meaning}}; number with \tag{1}.
+- Colour only the one part being discussed: \color{orange}{...}
+- Don't put math in backticks or code blocks. Define every symbol.
+- Don't derive for me above my current level.
+
+
